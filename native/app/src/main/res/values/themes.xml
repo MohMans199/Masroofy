@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Masroofy.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0E3B2E</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_logo_fg</item>
+        <item name="postSplashScreenTheme">@style/Theme.Masroofy</item>
+    </style>
+    <style name="Theme.Masroofy" parent="android:Theme.Material.Light.NoActionBar"/>
+</resources>

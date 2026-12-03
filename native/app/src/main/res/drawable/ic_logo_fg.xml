@@ -1,0 +1,5 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- ميم مبسّطة + سهم: هوية أصلية (ليست محفظة) -->
+    <path android:fillColor="#F2C14E" android:pathData="M30,66 L30,46 Q30,36 40,36 Q48,36 52,44 Q56,36 64,36 Q76,36 76,48 L76,66 L68,66 L68,48 Q68,43 64,43 Q60,43 60,48 L60,66 L52,66 L52,48 Q52,43 48,43 Q38,43 38,48 L38,66 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M54,72 L62,80 L54,88 Z"/>
+</vector>
