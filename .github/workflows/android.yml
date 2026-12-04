@@ -18,7 +18,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: اختبارات النواة
         working-directory: native
-        run: ./gradlew :core:runTests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :core:runTests
       - name: أسرار التوقيع و Firebase
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
@@ -34,7 +36,9 @@ jobs:
           fi
       - name: بناء
         working-directory: native
-        run: ./gradlew :app:assembleRelease
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease
       - name: اسم الـAPK
         id: v
         run: |
