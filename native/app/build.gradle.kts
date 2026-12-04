@@ -7,14 +7,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// تفعيل خدمات Firebase فقط إذا كان google-services.json موجوداً ويحتوي على نفس package_name الخاص بالتحديث
 val gsFile = file("google-services.json")
-val targetPackageId = "dev.workers.mohamedmansour123123123.masroofy.twa"
-if (gsFile.exists() && gsFile.readText().contains("\"package_name\": \"$targetPackageId\"")) {
+if (gsFile.exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-// مصدر واحد للنسخة: ../version.properties (بيتحدّث بـ tools/bump.js)
 val ver = Properties().apply {
     val f = rootProject.file("../version.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -30,10 +27,10 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = targetPackageId // نفس هوية الـAPK القديم لتحديثه
+        applicationId = "dev.masroofy.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = (ver.getProperty("androidVersionCode") ?: "1003").toInt() // لازم يكبر مع كل نسخة
+        versionCode = (ver.getProperty("androidVersionCode") ?: "1003").toInt()
         versionName = ver.getProperty("androidVersionName") ?: "2.0.0-alpha4"
         buildConfigField(
             "String",
@@ -43,7 +40,7 @@ android {
     }
 
     signingConfigs {
-        if (ks.isNotEmpty()) {
+        if (ks.isNotEmpty() && !ks.getProperty("storePassword").isNullOrBlank()) {
             create("release") {
                 storeFile = rootProject.file(ks.getProperty("storeFile"))
                 storePassword = ks.getProperty("storePassword")
@@ -58,7 +55,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (ks.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
+            if (signingConfigs.findByName("release") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
