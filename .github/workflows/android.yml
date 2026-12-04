@@ -24,11 +24,38 @@ jobs:
           KP: ${{ secrets.KEY_PASSWORD }}
           KA: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "$GS" ]; then echo "$GS" | base64 -d > native/app/google-services.json; fi
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > native/signing.keystore
-            printf 'storeFile=signing.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$SP" "$KA" "$KP" > native/keystore.properties
+          if [ -n "$GS" ]; then
+            printf '%s' "$GS" | tr -d '[:space:]' | base64 -d > native/app/google-services.json
           fi
+
+          STORE_PASS="${SP:-masroofy123456}"
+          KEY_PASS="${KP:-$STORE_PASS}"
+          ALIAS_NAME="${KA:-masroofy}"
+          VALID_KS=0
+
+          if [ -n "$KS" ] && [ -n "$SP" ]; then
+            printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > native/signing.keystore || true
+            if keytool -list -keystore native/signing.keystore -storepass "$SP" -alias "$ALIAS_NAME" -keypass "$KEY_PASS" >/dev/null 2>&1; then
+              VALID_KS=1
+              STORE_PASS="$SP"
+              KEY_PASS="$KEY_PASS"
+              ALIAS_NAME="$ALIAS_NAME"
+            fi
+          fi
+
+          if [ "$VALID_KS" -eq 0 ]; then
+            rm -f native/signing.keystore
+            STORE_PASS="MasroofyRelease2026"
+            KEY_PASS="MasroofyRelease2026"
+            ALIAS_NAME="masroofy"
+            keytool -genkeypair -v -keystore native/signing.keystore \
+              -alias "$ALIAS_NAME" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Masroofy, OU=App, O=Masroofy, L=Giza, S=Giza, C=EG"
+          fi
+
+          printf 'storeFile=signing.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$STORE_PASS" "$ALIAS_NAME" "$KEY_PASS" > native/keystore.properties
       - name: بناء
         working-directory: native
         run: |
