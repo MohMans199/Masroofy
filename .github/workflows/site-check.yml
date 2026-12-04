@@ -1,0 +1,13 @@
+# فحص الموقع قبل ما Cloudflare ينشره: الإصدار متطابق + الصفحة متفحصة. (النشر نفسه بيتعمل من Cloudflare Pages المربوط بالمستودع.)
+name: site-check
+on:
+  push: { paths: ['site/**'] }
+  pull_request: { paths: ['site/**'] }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: node site/tools/release.js --check
