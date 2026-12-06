@@ -5,7 +5,9 @@ import kotlin.math.round
 
 /** منطق الحسابات. نسخة مطابقة لمنطق مصروفي 1.6.1 (deltaFor / balance / netWorth). بدون أي اعتماد على Android. */
 class Ledger(val accounts: List<Account>, txs: List<Tx>, val debts: List<Debt> = emptyList(), val trusts: List<Trust> = emptyList(),
-             val priceBook: Rates = Rates.EMPTY) {
+             val priceBook: Rates = Rates.EMPTY,
+             /** صافي الجمعيات وقيمة الاستثمارات الحالية (من Items) — بيدخلوا في صافي الثروة زي الموقع. */
+             val jamsNet: Double = 0.0, val invValue: Double = 0.0) {
     fun rates(a: Account) = priceBook.rateOf(a)
     val txs: List<Tx> = txs.filter { !it.deleted }
 
@@ -56,8 +58,8 @@ class Ledger(val accounts: List<Account>, txs: List<Tx>, val debts: List<Debt> =
     fun owedToMe() = debts.filter { it.dir == DebtDir.FOR_ME }.sumOf { debtStats(it).left }
     fun iOwe() = debts.filter { it.dir == DebtDir.ON_ME }.sumOf { debtStats(it).left }
 
-    /** صافي الثروة (بدون جمعيات/استثمارات في هذه النسخة من النواة؛ تُضاف في مرحلة لاحقة). */
-    fun netWorth() = holdTotal() + trustAsideTotal() - trustLeftTotal() + owedToMe() - iOwe()
+    /** صافي الثروة: نفس معادلة الموقع (حسابات + أمانات مع الشخص − أمانات للغير + ليّا − عليّا + صافي الجمعيات + الاستثمارات). */
+    fun netWorth() = holdTotal() + trustAsideTotal() - trustLeftTotal() + owedToMe() - iOwe() + jamsNet + invValue
 
     data class Flow(val income: Double, val expense: Double) {
         val saved get() = income - expense
