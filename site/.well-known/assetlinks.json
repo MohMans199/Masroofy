@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.mohamedmansour123123123.masroofy.twa",
+      "sha256_cert_fingerprints": [
+        "1B:5D:0E:74:FD:8F:70:96:12:9B:85:2D:E9:09:2E:72:95:F8:99:84:A4:6B:C9:DD:CA:3B:3E:09:8F:D7:E8:93"
+      ]
+    }
+  }
+]
