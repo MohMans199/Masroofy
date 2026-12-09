@@ -45,6 +45,15 @@ private val HIDDEN = setOf("id", "name", "who", "ts", "u", "h", "pin", "plen", "
             Text("الدخل: ${fmt(f.income)}   •   المصروف: ${fmt(f.expense)}   •   الادخار: ${f.savingPct}%", style = MaterialTheme.typography.titleMedium)
             pf?.let { Text("الشهر اللي قبله ($prev): دخل ${fmt(it.income)} • مصروف ${fmt(it.expense)}", style = MaterialTheme.typography.bodySmall) }
         } } }
+        if (idx == 0) { val today = java.time.LocalDate.now(); val fc = dev.masroofy.core.Advisor.forecast(l, today, 0.0); val dom = today.dayOfMonth
+            val prevSame = l.flow { it.ts.startsWith(java.time.YearMonth.from(today).minusMonths(1).toString()) && (it.ts.substring(8, 10).toIntOrNull() ?: 99) <= dom }
+            item { Card { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("الشهر ده مقابل نفس الفترة من الشهر اللي فات", style = MaterialTheme.typography.titleMedium)
+                fun ch(a: Double, b: Double) = if (b > 0) " (${if (a >= b) "+" else ""}${Math.round((a - b) / b * 100)}%)" else ""
+                Text("المصروف: ${fmt(f.expense)}${ch(f.expense, prevSame.expense)}"); Text("الدخل: ${fmt(f.income)}${ch(f.income, prevSame.income)}")
+                if (fc.avg > 0) { Text("معدل الصرف اليومي: ${fmt(fc.avg)} • المتوقع تصرفه بنهاية الشهر: ${fmt(fc.projOut)}")
+                    Text(if (fc.endLiq >= 0) "المتوقع يتبقى من السيولة: ${fmt(fc.endLiq)}" else "تنبيه: السيولة ممكن تنقص ${fmt(-fc.endLiq)} بنهاية الشهر", style = MaterialTheme.typography.titleSmall)
+                    Text("التوقع قبل خصم الالتزامات القادمة (الفواتير والأقساط)؛ شوفها في التنبيهات.", style = MaterialTheme.typography.bodySmall) } } } } }
         item { Text("المصروف حسب التصنيف", style = MaterialTheme.typography.titleMedium) }
         items(byCat, key = { it.key }) { (c, v) ->
             Column { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(c); Text(fmt(v)) }

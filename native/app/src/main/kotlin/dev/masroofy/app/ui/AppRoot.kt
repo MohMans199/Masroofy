@@ -16,18 +16,19 @@ import dev.masroofy.app.MasroofyApp
 import dev.masroofy.app.security.Biometric
 import dev.masroofy.app.security.PinStore
 
-private enum class Gate { SETUP, LOCK, MAIN }
+private enum class Gate { WELCOME, SETUP, LOCK, MAIN }
 
 /**
  * بوابة الدخول. مفيش أي انتظار للإنترنت هنا: لو في ملف محلي + رقم سري → شاشة القفل مباشرة (بصمة/PIN) → الرئيسية من Room.
  * تسجيل الدخول السحابي (Firebase) خطوة اختيارية للمزامنة ومش جزء من فتح التطبيق.
  */
 @Composable fun AppRoot(act: FragmentActivity, app: MasroofyApp) {
-    var gate by remember { mutableStateOf(if (app.profileId == null || !app.pins.hasPin) Gate.SETUP else Gate.LOCK) }
+    var gate by remember { mutableStateOf(if (app.profileId == null) Gate.WELCOME else if (!app.pins.hasPin) Gate.SETUP else Gate.LOCK) }
     MasroofyTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Surface(Modifier.fillMaxSize()) {
                 when (gate) {
+                    Gate.WELCOME -> WelcomeScreen(act, app) { gate = Gate.SETUP }
                     Gate.SETUP -> SetupScreen(act, app) { gate = Gate.MAIN }
                     Gate.LOCK -> LockScreen(act, app.pins) { gate = Gate.MAIN }
                     Gate.MAIN -> MainScreen(act, app)
@@ -54,7 +55,6 @@ private enum class Gate { SETUP, LOCK, MAIN }
             if (app.profileId == null) app.createProfile()
             app.pins.setPin(pin); app.pins.biometricEnabled = bio; done()
         }, enabled = ok, modifier = Modifier.fillMaxWidth()) { Text("ابدأ") }
-        Text("تسجيل الدخول بجوجل للمزامنة السحابية: يتفعّل في مرحلة المزامنة، وهو اختياري.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -14,4 +14,5 @@ java -cp $OUT:$K dev.masroofy.core.SnapshotTestsKt || exit 1
 java -cp $OUT:$K dev.masroofy.core.TxJsonTestsKt || exit 1
 java -cp $OUT:$K dev.masroofy.core.ItemsTestsKt || exit 1
 java -cp $OUT:$K dev.masroofy.core.ActionsTestsKt || exit 1
-java -cp $OUT:$K dev.masroofy.core.AdvisorTestsKt
+java -cp $OUT:$K dev.masroofy.core.AdvisorTestsKt || exit 1
+java -cp $OUT:$K dev.masroofy.core.EditTxTestsKt

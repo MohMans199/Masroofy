@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
     @Upsert suspend fun upsert(a: AccountEntity)
     @Query("SELECT id FROM accounts") suspend fun ids(): List<String>
     @Query("SELECT COUNT(*) FROM accounts WHERE deleted=0") suspend fun count(): Int
+    @Query("SELECT * FROM accounts WHERE id=:id") suspend fun get(id: String): AccountEntity?
 }
 
 @Dao interface TxDao {
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.Flow
     @Query("SELECT COUNT(*) FROM transactions WHERE deleted=0") suspend fun count(): Int
     @Upsert suspend fun upsert(t: TxEntity)
     @Query("SELECT id FROM transactions") suspend fun ids(): List<String>
+    @Query("SELECT * FROM transactions WHERE deleted=1 ORDER BY updatedAt DESC LIMIT 200") fun observeDeleted(): Flow<List<TxEntity>>
+    @Query("SELECT * FROM transactions WHERE deleted=0") suspend fun live(): List<TxEntity>
+    @Query("SELECT * FROM transactions WHERE ref=:ref AND deleted=0") suspend fun byRef(ref: String): List<TxEntity>
 }
 
 @Dao interface DebtDao {
@@ -42,7 +46,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao interface InvDao { @Query("SELECT * FROM invs WHERE deleted=0") fun observe(): Flow<List<InvEntity>>; @Query("SELECT * FROM invs") suspend fun all(): List<InvEntity>; @Upsert suspend fun upsert(e: InvEntity) }
 
 @Dao interface BudgetDao { @Query("SELECT * FROM budgets") fun observe(): Flow<List<BudgetEntity>>; @Query("SELECT * FROM budgets") suspend fun all(): List<BudgetEntity>
-    @Query("DELETE FROM budgets") suspend fun clear(); @Upsert suspend fun upsert(e: BudgetEntity) }
+    @Query("DELETE FROM budgets") suspend fun clear(); @Upsert suspend fun upsert(e: BudgetEntity)
+    @Query("DELETE FROM budgets WHERE cat=:c") suspend fun delete(c: String) }
 @Dao interface RateDao { @Query("SELECT * FROM rates") fun observe(): Flow<List<RateEntity>>; @Query("SELECT * FROM rates") suspend fun all(): List<RateEntity>
     @Query("DELETE FROM rates") suspend fun clear(); @Upsert suspend fun upsert(e: RateEntity) }
 @Dao interface TombDao { @Query("SELECT id FROM tombstones") suspend fun ids(): List<String>; @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun add(e: TombEntity) }
@@ -54,6 +59,7 @@ import kotlinx.coroutines.flow.Flow
     @Query("DELETE FROM categories") suspend fun clear()
     @Query("SELECT COUNT(*) FROM categories") suspend fun count(): Int
     @Query("SELECT name FROM categories WHERE kind=:k") suspend fun names(k: String): List<String>
+    @Query("DELETE FROM categories WHERE kind=:k AND name=:n") suspend fun delete(k: String, n: String)
 }
 
 @Dao interface AuditDao {
@@ -81,4 +87,5 @@ import kotlinx.coroutines.flow.Flow
 @Dao interface SettingDao {
     @Query("SELECT value FROM settings WHERE `key`=:k") suspend fun get(k: String): String?
     @Upsert suspend fun put(s: SettingEntity)
+    @Query("SELECT * FROM settings") fun observeAll(): Flow<List<SettingEntity>>
 }

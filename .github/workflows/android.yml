@@ -1,3 +1,6 @@
+# بناء الأندرويد: كل push على native/ أو version.properties بيشغّل الاختبارات ويبني APK.
+# لما تغيّر androidVersionCode (عن طريق bump.js) بيتعمل Release بالـAPK الموقّع ويتحدّث site/android-latest.json.
+# الأسرار بتتحط في GitHub: Settings > Secrets and variables > Actions (شوف AUTO-DEPLOY.md). ما تتحطش في الكود.
 name: android
 on:
   push:
@@ -12,10 +15,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
+      - name: صلاحية gradlew
+        run: chmod +x native/gradlew
+      - name: تحقق من الأسرار المطلوبة
+        env: { GS: '${{ secrets.GOOGLE_SERVICES_JSON_B64 }}', KS: '${{ secrets.KEYSTORE_B64 }}', SP: '${{ secrets.KEYSTORE_PASSWORD }}', KP: '${{ secrets.KEY_PASSWORD }}', KA: '${{ secrets.KEY_ALIAS }}' }
+        run: |
+          [ -n "$GS" ] || echo "::warning::GOOGLE_SERVICES_JSON_B64 ناقص: التطبيق هيتبني بس Firebase (دخول/مزامنة) مش هيشتغل. راجع SETUP-FIREBASE.md"
+          for v in KS SP KP KA; do eval "x=\$$v"; [ -n "$x" ] || { echo "::error::سر التوقيع ناقص ($v). من غيره الـAPK مش بيتثبت فوق النسخة القديمة. راجع AUTO-DEPLOY.md"; exit 1; }; done
+      - name: اختبارات النواة
+        working-directory: native
+        run: ./gradlew :core:runTests
       - name: أسرار التوقيع و Firebase
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
@@ -24,64 +36,30 @@ jobs:
           KP: ${{ secrets.KEY_PASSWORD }}
           KA: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "$GS" ]; then
-            printf '%s' "$GS" | tr -d '[:space:]' | base64 -d > native/app/google-services.json
+          if [ -n "$GS" ]; then echo "$GS" | base64 -d > native/app/google-services.json; fi
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > native/signing.keystore
+            printf 'storeFile=signing.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$SP" "$KA" "$KP" > native/keystore.properties
           fi
-
-          STORE_PASS="${SP:-masroofy123456}"
-          KEY_PASS="${KP:-$STORE_PASS}"
-          ALIAS_NAME="${KA:-masroofy}"
-          VALID_KS=0
-
-          if [ -n "$KS" ] && [ -n "$SP" ]; then
-            printf '%s' "$KS" | tr -d '[:space:]' | base64 -d > native/signing.keystore || true
-            if keytool -list -keystore native/signing.keystore -storepass "$SP" -alias "$ALIAS_NAME" -keypass "$KEY_PASS" >/dev/null 2>&1; then
-              VALID_KS=1
-              STORE_PASS="$SP"
-              KEY_PASS="$KEY_PASS"
-              ALIAS_NAME="$ALIAS_NAME"
-            fi
-          fi
-
-          if [ "$VALID_KS" -eq 0 ]; then
-            rm -f native/signing.keystore
-            STORE_PASS="MasroofyRelease2026"
-            KEY_PASS="MasroofyRelease2026"
-            ALIAS_NAME="masroofy"
-            keytool -genkeypair -v -keystore native/signing.keystore \
-              -alias "$ALIAS_NAME" -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=Masroofy, OU=App, O=Masroofy, L=Giza, S=Giza, C=EG"
-          fi
-
-          printf 'storeFile=signing.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$STORE_PASS" "$ALIAS_NAME" "$KEY_PASS" > native/keystore.properties
       - name: بناء
         working-directory: native
-        run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease
       - name: اسم الـAPK
         id: v
         run: |
           N=$(grep androidVersionName version.properties | cut -d= -f2 | tr -d '\r ')
-          APK=$(ls native/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" "masroofy-$N.apk"
-          echo "name=$N" >> $GITHUB_OUTPUT
+          APK=$(ls native/app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
+          [ -n "$APK" ] || { echo "::error::مفيش APK موقّع في مخرجات البناء"; exit 1; }
+          cp "$APK" "masroofy-$N.apk"; echo "name=$N" >> $GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
-        with:
-          name: masroofy-apk
-          path: 'masroofy-*.apk'
+        with: { name: masroofy-apk, path: 'masroofy-*.apk' }
       - name: Release (لو النسخة جديدة)
-        env:
-          GH_TOKEN: '${{ github.token }}'
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           T="android-v${{ steps.v.outputs.name }}"
           if gh release view "$T" >/dev/null 2>&1; then echo "release exists"; exit 0; fi
           gh release create "$T" "masroofy-${{ steps.v.outputs.name }}.apk" --title "Android ${{ steps.v.outputs.name }}" --notes "بناء تلقائي"
           node tools/make-android-latest.js "${{ github.repository }}"
-          git config user.name "github-actions"
-          git config user.email "actions@users.noreply.github.com"
-          git add site/android-latest.json
-          git commit -m "android-latest.json ${{ steps.v.outputs.name }} [skip ci]" || true
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add site/android-latest.json; git commit -m "android-latest.json ${{ steps.v.outputs.name }} [skip ci]" || true
           git push

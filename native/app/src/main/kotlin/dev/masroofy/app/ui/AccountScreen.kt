@@ -34,7 +34,7 @@ private fun ago(t: Long): String = if (t <= 0) "لسه ما اتزامنش" else
  * + استيراد (قراءة فقط من المصدر): من السحابة / نسخة مشفّرة / ملف JSON، كل الملفات الشخصية، مع معاينة ومقارنة ونسخة أمان.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun AccountScreen(act: Activity, app: MasroofyApp, onLinked: () -> Unit, onClose: () -> Unit) {
+@Composable fun AccountScreen(act: Activity, app: MasroofyApp, initialJson: String? = null, onLinked: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope(); val reg = app.reg
     val repo = remember { app.openRepo() }
     val pending by repo.pendingSync.collectAsStateWithLifecycle(initialValue = 0)
@@ -44,7 +44,7 @@ private fun ago(t: Long): String = if (t <= 0) "لسه ما اتزامنش" else
     var email by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }; var msg by remember { mutableStateOf("") }
     var cloudPrev by remember { mutableStateOf<List<ProfileSnapshot>?>(null) }
-    var toImport by remember { mutableStateOf<List<ProfileSnapshot>?>(null) }
+    var toImport by remember { mutableStateOf<List<ProfileSnapshot>?>(initialJson?.let { runCatching { Snapshots.fromBackupJson(it) }.getOrNull() }) }
     var backups by remember { mutableStateOf<List<Map<String, Any?>>?>(null) }; var picked by remember { mutableStateOf<Map<String, Any?>?>(null) }; var bpw by remember { mutableStateOf("") }
     val refreshKey = tick
     val available = remember { Cloud.available(act) }
@@ -96,6 +96,7 @@ private fun ago(t: Long): String = if (t <= 0) "لسه ما اتزامنش" else
                     if (reg.lastError.isNotEmpty()) Text("آخر مشكلة: ${reg.lastError}", color = MaterialTheme.colorScheme.error)
                     if (openConflicts.isNotEmpty()) Text("${openConflicts.size} تعارض اتحل تلقائيًا (آخر تعديل كسب) وهو متسجّل للمراجعة.")
                 } }
+                SignInMethods(act, user?.email ?: "", ::run) { user = Cloud.user(act); tick++ }
                 Button({ SyncScheduler.kick(act, 0); msg = "بدأت المزامنة…" }, modifier = Modifier.fillMaxWidth()) { Text("زامن دلوقتي") }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("مزامنة تلقائية مع الموقع"); Switch(reg.syncEnabled, { v -> reg.syncEnabled = v; if (!v) app.unlink() else { SyncScheduler.ensurePeriodic(act); SyncScheduler.kick(act, 0) }; tick++ }) }
@@ -143,5 +144,21 @@ private fun ago(t: Long): String = if (t <= 0) "لسه ما اتزامنش" else
         p.accounts.forEach { a -> Text("${a.name}: ${fmt(a.balance)} ${if (a.unit == "EGP") "ج.م" else a.unit}", style = MaterialTheme.typography.bodyMedium) }
         if (p.unpriced.isNotEmpty()) Text("لا يوجد سعر لـ: ${p.unpriced.joinToString("، ")} (قيمتها بالجنيه مش محسوبة لحد ما تحدد السعر)", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text("صافي الثروة بالجنيه: ${fmt(p.netWorth)}", style = MaterialTheme.typography.labelLarge)
+    } }
+}
+
+
+/** طرق الدخول لنفس الحساب (نفس الـUID): بنعرض المربوط وبنسمح بإضافة الناقص عشان نفس الشخص يدخل بجوجل أو بالإيميل ويلاقي نفس البيانات. */
+@Composable private fun SignInMethods(act: Activity, email: String, run: (suspend () -> Unit) -> Unit, changed: () -> Unit) {
+    val prov = Cloud.providers(act); val hasG = "google.com" in prov; val hasP = "password" in prov
+    var pass by remember { mutableStateOf("") }; var m by remember { mutableStateOf("") }; var open by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("طرق الدخول لحسابك", style = MaterialTheme.typography.titleMedium)
+        Text("البريد: ${email.ifEmpty { "—" }}"); Text("جوجل: " + if (hasG) "مربوط ✓" else "غير مربوط"); Text("بريد وكلمة سر: " + if (hasP) "مربوط ✓" else "غير مربوط")
+        if (!hasG) OutlinedButton({ run { Cloud.linkGoogle(act).onSuccess { m = "اتربط جوجل بنفس الحساب."; changed() }.onFailure { m = Cloud.friendly(it) } } }, Modifier.fillMaxWidth()) { Text("اربط حساب جوجل") }
+        if (!hasP) { OutlinedButton({ open = !open }, Modifier.fillMaxWidth()) { Text("أضف كلمة سر للدخول بالإيميل") }
+            if (open) { OutlinedTextField(pass, { pass = it }, label = { Text("كلمة السر الجديدة (8+ فيها حرف ورقم)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Button({ val pr = passwordProblem(pass); if (pr != null) m = pr else run { Cloud.linkPassword(act, email, pass).onSuccess { m = "اتضافت كلمة السر. تقدر تدخل بالإيميل أو جوجل."; pass = ""; open = false; changed() }.onFailure { m = Cloud.friendly(it) } } }, Modifier.fillMaxWidth()) { Text("حفظ") } } }
+        if (m.isNotEmpty()) Text(m, style = MaterialTheme.typography.bodySmall)
     } }
 }

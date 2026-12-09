@@ -31,7 +31,18 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val net = e is IOException || (e is FirebaseFirestoreException && e.code in listOf(FirebaseFirestoreException.Code.UNAVAILABLE, FirebaseFirestoreException.Code.DEADLINE_EXCEEDED, FirebaseFirestoreException.Code.ABORTED)) ||
                 (e.cause is IOException) || (e.cause as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
             if (net) { reg.lastError = "مفيش اتصال. العمليات محفوظة وهتتزامن أول ما النت يرجع."; Result.retry() }
-            else { reg.lastError = (e.cause?.message ?: e.message ?: "خطأ في المزامنة").take(200); Result.success() }
+            else { reg.lastError = friendly(e); Result.success() }
+        }
+    }
+
+    /** رسالة عربية واضحة بدل نص الاستثناء الخام. */
+    private fun friendly(e: Exception): String {
+        val f = (e as? FirebaseFirestoreException) ?: (e.cause as? FirebaseFirestoreException)
+        return when (f?.code) {
+            FirebaseFirestoreException.Code.PERMISSION_DENIED -> "السيرفر رفض الصلاحية. اتأكد إن قواعد Firestore منشورة وإنك داخل بنفس الحساب اللي ليه البيانات."
+            FirebaseFirestoreException.Code.UNAUTHENTICATED -> "الجلسة انتهت. سجّل دخول تاني من الحساب والمزامنة."
+            FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> "تجاوزت حد الاستخدام أو حجم المستند. جرّب بعد شوية."
+            else -> (e.cause?.message ?: e.message ?: "خطأ في المزامنة").take(200)
         }
     }
 }

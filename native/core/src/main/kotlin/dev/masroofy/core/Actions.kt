@@ -9,6 +9,16 @@ import kotlin.math.abs
  */
 object Actions {
     const val OUT = "__out"
+
+    /** تعديل حركة دخل/مصروف (نقي، بيستخدمه Repository.editTx): المبلغ/البند/الملاحظة؛ التاريخ ثابت. egp بيتناسب مع المبلغ، و u/h بنفس touchTx بتاع الموقع. */
+    fun editTx(prev: J, amt: Double, cat: String, note: String, now: Long): MutableMap<String, Any?> {
+        require(amt > 0) { "المبلغ لازم يكون أكبر من صفر" }
+        require(prev["t"] == "in" || prev["t"] == "out") { "التعديل هنا للدخل والمصروف فقط" }
+        val j = LinkedHashMap<String, Any?>(prev); val oa = WebSync.num(prev["amt"]); val oe = WebSync.num(prev["egp"])
+        j["amt"] = amt; j["cat"] = cat; if (note.isBlank()) j.remove("note") else j["note"] = note.trim()
+        if (oa > 0 && oe > 0) j["egp"] = amt * oe / oa
+        return TxJson.touch(j, prev, now)
+    }
     data class Result(val item: MutableMap<String, Any?>? = null, val tx: MutableMap<String, Any?>? = null)
 
     private fun accOf(a: String?) = if (a.isNullOrBlank() || a == OUT) "" else a

@@ -18,6 +18,7 @@ class MasroofyApp : Application() {
     override fun onCreate() {
         super.onCreate(); pins = PinStore(this); reg = Registry(this)
         if (isLinked) SyncScheduler.ensurePeriodic(this)
+        dev.masroofy.app.notify.Reminders.schedule(this)
     }
 
     private val boot get() = getSharedPreferences("masroofy_boot", Context.MODE_PRIVATE)
