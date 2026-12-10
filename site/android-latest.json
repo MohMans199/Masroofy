@@ -1,6 +1,6 @@
 {
- "versionCode": 1010,
- "versionName": "2.0.0-alpha11",
- "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha11/masroofy-2.0.0-alpha11.apk",
+ "versionCode": 1011,
+ "versionName": "2.0.0-alpha12",
+ "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha12/masroofy-2.0.0-alpha12.apk",
  "notes": "ربط الحساب بين الموقع وتطبيق أندرويد: نفس الإيميل = نفس الحساب والبيانات، والتعديلات بتتزامن تلقائيًا في الاتجاهين • شاشة جديدة (المزيد ← الأجهزة المربوطة): الحساب، حالة المزامنة، آخر مزامنة، التعديلات المنتظرة، والأجهزة اللي دخلت • لازم تنشر firestore.rules الجديدة (قاعدة devices) عشان قائمة الأجهزة تشتغل؛ المزامنة نفسها مش معتمدة عليها"
 }
