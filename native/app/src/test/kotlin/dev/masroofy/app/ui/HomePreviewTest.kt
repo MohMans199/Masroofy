@@ -51,6 +51,7 @@ class HomePreviewTest {
 
     private val budgets = mapOf("مواصلات" to 300.0, "أكل" to 2000.0)
 
+    // الصورة بتترسم من نفس كود الواجهة (Robolectric) عشان تفضل مطابقة للبناء الحقيقي.
     @Test
     fun home() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
