@@ -93,7 +93,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
-                Tab.HOME -> HomeTab(ledger, budgets, settings = settings, onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
+                Tab.HOME -> HomeTab(ledger, budgets, settings = settings, simple = settings["simple_mode"] == "1", onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true },
                     onOpen = { screen = it }, onAdd = { sheet = SheetRequest(it) })
                 Tab.ACCOUNTS -> AccountsTab(ledger, onQuick = { k, id -> sheet = SheetRequest(k, id) }, onAdd = { addAcc = true }, onDetail = { screen = "acc:$it" })
@@ -115,7 +115,11 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
             onAddCategory = { k, n -> scope.launch { runCatching { repo.addCategory(k, n) }.onFailure { snack.showSnackbar(it.message ?: "تعذر إضافة البند") } } },
             onDismiss = { sheet = null }, onSave = { txs ->
             scope.launch {
-                runCatching { repo.addTxs(txs) }.onSuccess { sheet = null; snack.showSnackbar("اتحفظت على جهازك") }.onFailure { snack.showSnackbar(it.message ?: "تعذر الحفظ") }
+                runCatching { repo.addTxs(txs) }.onSuccess {
+                    sheet = null
+                    val r = snack.showSnackbar("اتحفظت على جهازك", actionLabel = "تراجع", withDismissAction = true, duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) { txs.forEach { repo.deleteTx(it.id) }; snack.showSnackbar("اتشالت — رجعت زي ما كانت") }
+                }.onFailure { snack.showSnackbar(it.message ?: "تعذر الحفظ") }
             }
         })
     }
@@ -125,7 +129,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
 
 /** الرئيسية: الإجمالي ← صرفت/دخل/تحويل ← الدخل/المصروف/الادخار ← الحسابات ← الذهب (بالجرام) ← حاجات معايا ← الديون والأمانات والجمعيات ← التحليل الذكي ← آخر العمليات. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, settings: Map<String, String> = emptyMap(), onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
+@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, settings: Map<String, String> = emptyMap(), simple: Boolean = false, onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
                                 onSync: () -> Unit = {}, onOpen: (String) -> Unit = {}, onAdd: (TxKind) -> Unit = {}) {
     val f = l.flow()
     val notes = remember(l.txs.size, budgets, l.accounts.size) { Insights.forLedger(l, budgets) }
@@ -158,7 +162,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 FilledTonalButton({ onAdd(TxKind.INCOME) }, Modifier.weight(1f).heightIn(min = 64.dp), contentPadding = cp) { Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("دخل", style = ts, maxLines = 1, softWrap = false) }
                 FilledTonalButton({ onAdd(TxKind.TRANSFER) }, Modifier.weight(1f).heightIn(min = 64.dp), contentPadding = cp) { Icon(Icons.Filled.SwapHoriz, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("تحويل", style = ts, maxLines = 1, softWrap = false) }
             } }
-            item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!simple) item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard("الدخل", fmt(f.income), Ink.income, Ink.incomeBg, Modifier.weight(1f))
                 StatCard("المصروف", fmt(f.expense), Ink.expense, Ink.expenseBg, Modifier.weight(1f))
                 StatCard("الادخار", "${f.savingPct}%", Ink.transfer, Ink.transferBg, Modifier.weight(1f))
@@ -181,7 +185,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                     }
                 }
             }
-            if (golds.isNotEmpty()) {
+            if (!simple && golds.isNotEmpty()) {
                 item { SectionTitle("الذهب (بالجرام)", Icons.Filled.Star, Ink.jam) }
                 item { GroupCard(Ink.jamBg) {
                     golds.forEachIndexed { i, a ->
@@ -199,10 +203,6 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                     Text("إجمالي الذهب: ${fmt(l.goldGrams())} جرام", style = MaterialTheme.typography.titleMedium, color = Ink.jam)
                 } }
             }
-            item { SectionTitle("حاجات معايا", Icons.Filled.ShoppingCart, Ink.tool) }
-            item { GroupCard(Ink.toolBg) {
-                MoneyRow("حاجات معايا", if (held == 0) "حاجات شايلها لناس تانية — دوس تضيف" else "$held حاجة شايلها لناس تانية", Ink.tool) { onOpen("held") }
-            } }
             item { SectionTitle("الديون والأمانات والجمعيات", Icons.Filled.Handshake, MaterialTheme.colorScheme.tertiary) }
             item { GroupCard(Ink.transferBg) {
                 MoneyRow("الديون", "ليا ${fmt(l.owedToMe())} · عليّا ${fmt(l.iOwe())}", Ink.expense) { onOpen("debts") }
@@ -210,11 +210,17 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 MoneyRow("الأمانات", "عندي ${fmt(l.trustLeftTotal())} · عند غيري ${fmt(l.trustAsideTotal())}", Ink.transfer) { onOpen("trusts") }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 MoneyRow("الجمعيات", "${fmt(l.jamsNet)} ج.م", if (l.jamsNet < 0) Ink.expense else Ink.income) { onOpen("jams") }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                MoneyRow("حاجات معايا", if (held == 0) "حاجات شايلها لناس تانية — دوس تضيف" else "$held حاجة شايلها لناس تانية", Ink.tool) { onOpen("held") }
             } }
-            item { SectionTitle("التحليل الذكي", Icons.Filled.Lightbulb, Ink.info, action = { TextButton({ onOpen("insights") }) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) }
-            item { InsightCard(notes, max = 4, onMore = { onOpen("insights") }) }
-            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { SectionTitle("آخر العمليات", Icons.Filled.ReceiptLong, MaterialTheme.colorScheme.onSurfaceVariant, action = { TextButton(onAll) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) } }
-            items(l.txs.sortedByDescending { it.ts }.take(5)) { TxRow(l, it, null) }
+            if (!simple) {
+                item { SectionTitle("التحليل الذكي", Icons.Filled.Lightbulb, Ink.info, action = { TextButton({ onOpen("insights") }) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) }
+                item { InsightCard(notes, max = 4, onMore = { onOpen("insights") }) }
+            }
+            if (!simple) {
+                item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { SectionTitle("آخر العمليات", Icons.Filled.ReceiptLong, MaterialTheme.colorScheme.onSurfaceVariant, action = { TextButton(onAll) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) } }
+                items(l.txs.sortedByDescending { it.ts }.take(5)) { TxRow(l, it, null) }
+            }
         }
     }
 }

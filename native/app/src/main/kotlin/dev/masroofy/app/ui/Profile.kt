@@ -29,6 +29,8 @@ import dev.masroofy.app.security.Biometric
     var msg by remember { mutableStateOf("") }
     var confirmOut by remember { mutableStateOf(false) }
     var showPw by remember { mutableStateOf(false) }
+    var showData by remember { mutableStateOf(false) }
+    val simple = remember(tick) { env.settings["simple_mode"] == "1" }
     var pwEmail by remember { mutableStateOf("") }
     val user = remember(tick) { Cloud.user(act) }
     val linked = app.isLinked && user != null
@@ -50,6 +52,16 @@ import dev.masroofy.app.security.Biometric
                 }
             }
         }
+        item { SectionTitle("العرض", Icons.Filled.Visibility, Ink.tool) }
+        item { GroupCard(Ink.toolBg) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("وضع بسيط", style = MaterialTheme.typography.titleLarge)
+                    Text("يخفي التفاصيل ويسيب الأساسيات بس: الإجمالي، صرفت/دخل/تحويل، الحسابات، والديون والأمانات.", style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(simple, { v -> env.run { env.repo.putSetting("simple_mode", if (v) "1" else "0") }; tick++ })
+            }
+        } }
         item { SectionTitle("الحساب والمزامنة", Icons.Filled.Cloud, Ink.transfer) }
         item { GroupCard(Ink.transferBg) {
             if (!linked) {
@@ -113,11 +125,9 @@ import dev.masroofy.app.security.Biometric
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("الملفات الشخصية", "أكتر من ملف بحسابات منفصلة", Icons.Filled.Person) { onOpen("profiles") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("جرد الحسابات", "تطابق أرصدتك الحقيقية", Icons.Filled.FactCheck) { onOpen("recon") }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("بنود الدخل والمصروف", "زوّد أو اخفي بند", Icons.Filled.Category) { onOpen("cats") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("سجل العمليات والمحذوفات", "رجّع أي حركة اتحذفت", Icons.Filled.History) { onOpen("audit") }
+            SettingsRow("التسويات والسجل", "جرد الحسابات وترجيع أي حركة اتحذفت", Icons.Filled.History) { showData = true }
         } }
         item { SectionTitle("التطبيق", Icons.Filled.PhoneAndroid, MaterialTheme.colorScheme.onSurfaceVariant) }
         item { GroupCard(Ink.neutralBg) {
@@ -133,6 +143,12 @@ import dev.masroofy.app.security.Biometric
         text = { Text("هيتم فصل الحساب والمزامنة هتتوقف. بياناتك على الجهاز مش هتتمسح، وتقدر ترجع تسجّل دخول تاني بنفس الإيميل.") },
         confirmButton = { TextButton({ Cloud.signOut(act); app.unlink(); confirmOut = false; tick++; onSignedOut() }) { Text("خروج") } },
         dismissButton = { TextButton({ confirmOut = false }) { Text("إلغاء") } })
+    if (showData) AlertDialog(onDismissRequest = { showData = false }, title = { Text("التسويات والسجل") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button({ showData = false; onOpen("recon") }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text("جرد الحسابات", style = MaterialTheme.typography.titleMedium) }
+            Button({ showData = false; onOpen("audit") }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text("سجل العمليات والمحذوفات", style = MaterialTheme.typography.titleMedium) }
+        } },
+        confirmButton = { TextButton({ showData = false }) { Text("إغلاق") } })
 }
 
 /** صف إعداد: أيقونة بلون + عنوان + شرح + سهم. */
