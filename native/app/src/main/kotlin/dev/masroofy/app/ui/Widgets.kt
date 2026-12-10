@@ -69,7 +69,7 @@ import dev.masroofy.core.Insights
 
 /** بلاطة اختصار بأيقونة ولون — للشبكة في الرئيسية. */
 @Composable fun QuickTile(title: String, icon: ImageVector, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.heightIn(min = 84.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), onClick = onClick) {
+    Card(onClick = onClick, modifier = modifier.heightIn(min = 84.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(icon, null, tint = color, modifier = Modifier.size(26.dp))
             Text(title, style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)

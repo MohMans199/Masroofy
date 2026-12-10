@@ -3,6 +3,9 @@ package dev.masroofy.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,7 +62,7 @@ import java.util.UUID
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionTitle(if (kind == TxKind.EXPENSE) "مصروف جديد" else if (kind == TxKind.INCOME) "دخل جديد" else "تحويل بين حساباتك",
-                icon = androidx.compose.material.icons.Icons.Filled.Edit,
+                icon = Icons.Filled.Edit,
                 color = if (kind == TxKind.EXPENSE) Ink.expense else if (kind == TxKind.INCOME) Ink.income else Ink.transfer)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TxKind.values().forEach { k -> FilterChip(kind == k, { kind = k; cat = "" }, label = { Text(k.label) }) } }
             AccPick(if (kind == TxKind.TRANSFER) "من حساب" else "الحساب", accs, from, l) { from = it }
@@ -90,7 +93,7 @@ import java.util.UUID
                 suggestion?.let { s ->
                     GroupCard(Ink.levelColor(s.level).copy(alpha = 0.12f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(androidx.compose.material.icons.Icons.Filled.Lightbulb, null, tint = Ink.levelColor(s.level), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Lightbulb, null, tint = Ink.levelColor(s.level), modifier = Modifier.size(20.dp))
                             Text("اقتراح", style = MaterialTheme.typography.labelLarge, color = Ink.levelColor(s.level))
                         }
                         Text(s.text, style = MaterialTheme.typography.bodyMedium)
