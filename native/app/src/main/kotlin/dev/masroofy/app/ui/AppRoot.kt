@@ -49,7 +49,7 @@ private enum class Gate { WELCOME, SETUP, LOCK, MAIN }
         OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(8) }, label = { Text("تأكيد الرقم السري") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth(),
             isError = pin2.isNotEmpty() && pin != pin2)
-        if (Biometric.available(act)) Row(verticalAlignment = Alignment.CenterVertically) { Switch(bio, { bio = it }); Spacer(Modifier.width(8.dp)); Text("افتح بالبصمة / الوجه") }
+        if (Biometric.available(act)) Row(verticalAlignment = Alignment.CenterVertically) { Switch(bio, { bio = it }); Spacer(Modifier.width(8.dp)); Text("افتح ببصمة الإصبع") }
         else Text("البصمة غير متاحة: سجّل بصمة في إعدادات الهاتف، وبعدين فعّلها من المزيد.", style = MaterialTheme.typography.bodySmall)
         Button(onClick = {
             if (app.profileId == null) app.createProfile()

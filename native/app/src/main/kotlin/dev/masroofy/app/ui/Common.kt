@@ -1,5 +1,6 @@
 package dev.masroofy.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,10 +50,20 @@ fun accOpts(env: Env, withOut: String?, first: String? = null): List<Pair<String
 @Composable fun Kv(label: String, value: String, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, style = MaterialTheme.typography.bodyMedium); Text(value, style = MaterialTheme.typography.titleMedium, color = color) } }
 @Composable fun Tile(title: String, sub: String = "", trailing: String = "", onClick: (() -> Unit)? = null) {
+    val c = accentFor(title)
     Card(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall) }
-            if (trailing.isNotEmpty()) Text(trailing, style = MaterialTheme.typography.titleMedium) } } }
+        Row(Modifier.padding(start = 12.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(width = 4.dp, height = 30.dp).background(c, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (trailing.isNotEmpty()) Text(trailing, style = MaterialTheme.typography.titleMedium, color = c) } } }
+
+/** لون ثابت لكل عنوان: نفس الكارت بيفضل بنفس اللون في كل مرة، فالعين بتعرف المكان بسرعة. */
+@Composable fun accentFor(key: String): androidx.compose.ui.graphics.Color {
+    val palette = listOf(Ink.debt, Ink.trust, Ink.jam, Ink.goal, Ink.invest, Ink.bill, Ink.zakat, Ink.tool, Ink.income, Ink.transfer, Ink.warn, Ink.info, Ink.expense)
+    var h = 0
+    for (ch in key) h = h * 31 + ch.code
+    return palette[Math.floorMod(h, palette.size)]
+}
 @Composable fun Big(text: String, onClick: () -> Unit, tonal: Boolean = false, enabled: Boolean = true) {
     if (tonal) FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } else Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } }
 @Composable fun Note(text: String) { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

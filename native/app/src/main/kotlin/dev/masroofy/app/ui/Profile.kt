@@ -1,0 +1,149 @@
+package dev.masroofy.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.masroofy.app.BuildConfig
+import dev.masroofy.app.cloud.Cloud
+import dev.masroofy.app.security.Biometric
+
+/**
+ * شاشة الحساب والإعدادات: مين مسجّل، المزامنة، الأمان (بصمة إصبع فقط + الرقم السري + كلمة سر الحساب)،
+ * وخروج. كل حاجة هنا إعدادات بتتظبط مرة، مش عمليات يومية.
+ */
+@Composable fun ProfileScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit, onCloud: () -> Unit, onSignedOut: () -> Unit) {
+    val app = env.app; val act = env.act
+    var tick by remember { mutableIntStateOf(0) }
+    var msg by remember { mutableStateOf("") }
+    var confirmOut by remember { mutableStateOf(false) }
+    var showPw by remember { mutableStateOf(false) }
+    var pwEmail by remember { mutableStateOf("") }
+    val user = remember(tick) { Cloud.user(act) }
+    val linked = app.isLinked && user != null
+    val providers = remember(tick) { Cloud.providers(act) }
+    val hasPassword = providers.contains("password")
+    val bio = remember(tick) { app.pins.biometricEnabled }
+    val bioOk = Biometric.available(act)
+    Page("الحساب والإعدادات", onBack) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                        Text((user?.email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(user?.email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium)
+                        Text(if (linked) "بياناتك بتتزامن مع الموقع" else "بياناتك على الجهاز ده بس", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        item { SectionTitle("الحساب والمزامنة", Icons.Filled.Cloud, Ink.transfer) }
+        item { GroupCard(Ink.transferBg) {
+            if (!linked) {
+                Text("سجّل دخول بنفس إيميلك اللي على الموقع وهات بياناتك.", style = MaterialTheme.typography.bodyMedium)
+                Button({ onCloud() }, Modifier.fillMaxWidth()) { Icon(Icons.Filled.Login, null); Spacer(Modifier.width(6.dp)); Text("تسجيل الدخول / ربط الحساب") }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مزامنة تلقائية", style = MaterialTheme.typography.titleMedium)
+                        Text(if (app.reg.lastOk > 0) "آخر مزامنة " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(app.reg.lastOk)) else "لسه ما اتزامنش", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(app.reg.syncEnabled, { v ->
+                        app.reg.syncEnabled = v
+                        if (v) { dev.masroofy.app.sync.SyncScheduler.ensurePeriodic(act); dev.masroofy.app.sync.SyncScheduler.kick(act, 0) }
+                        tick++
+                    })
+                }
+                if (app.reg.lastError.isNotEmpty()) Text("آخر مشكلة: " + app.reg.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") }, Modifier.weight(1f)) { Icon(Icons.Filled.Sync, null); Spacer(Modifier.width(6.dp)); Text("مزامنة الآن") }
+                    FilledTonalButton({ onCloud() }, Modifier.weight(1f)) { Text("تفاصيل الحساب") }
+                }
+            }
+        } }
+        item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
+        item { GroupCard(Ink.expenseBg) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("فتح بالبصمة", style = MaterialTheme.typography.titleMedium)
+                    Text(if (!bioOk) "مفيش بصمة مسجّلة على الجهاز — سجّل بصمة من إعدادات الهاتف الأول" else "بصمة الإصبع بس. بصمة الوجه مش مفعّلة.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(bio, { v ->
+                    if (!v) { app.pins.biometricEnabled = false; tick++ }
+                    else Biometric.prompt(act, "تأكيد تفعيل البصمة", { app.pins.biometricEnabled = true; tick++ }, { msg = "البصمة ما اتأكدتش." })
+                }, enabled = bioOk)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().clickable { onOpen("security") }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("الرقم السري", style = MaterialTheme.typography.titleMedium); Text("رقم بيحمي فتح التطبيق على الجهاز ده", style = MaterialTheme.typography.bodySmall) }
+                Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (linked && hasPassword) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().clickable { showPw = !showPw }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("كلمة سر الحساب", style = MaterialTheme.typography.titleMedium); Text("هنبعتلك لينك تغييرها على إيميلك", style = MaterialTheme.typography.bodySmall) }
+                    Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (showPw) {
+                    OutlinedTextField(pwEmail.ifEmpty { user?.email ?: "" }, { pwEmail = it }, label = { Text("الإيميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Button({ env.run("اتبعت لينك تغيير كلمة السر على إيميلك") { Cloud.resetPassword(act, pwEmail.ifEmpty { user?.email ?: "" }).getOrThrow() } }, Modifier.fillMaxWidth()) { Text("ابعت لينك تغيير كلمة السر") }
+                }
+            }
+            if (linked && !hasPassword) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("حسابك داخل بجوجل — كلمة السر بتتغير من حساب جوجل نفسه.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+            }
+        } }
+        item { SectionTitle("البيانات", Icons.Filled.Storage, Ink.tool) }
+        item { GroupCard(Ink.toolBg) {
+            SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup) { onOpen("backup") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("الملفات الشخصية", "أكتر من ملف بحسابات منفصلة", Icons.Filled.Person) { onOpen("profiles") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("جرد الحسابات", "تطابق أرصدتك الحقيقية", Icons.Filled.FactCheck) { onOpen("recon") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("بنود الدخل والمصروف", "زوّد أو اخفي بند", Icons.Filled.Category) { onOpen("cats") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("سجل العمليات والمحذوفات", "رجّع أي حركة اتحذفت", Icons.Filled.History) { onOpen("audit") }
+        } }
+        item { SectionTitle("التطبيق", Icons.Filled.PhoneAndroid, MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { GroupCard(Ink.neutralBg) {
+            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate) { onOpen("update") }
+            if (linked) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsRow("تسجيل الخروج", "البيانات تفضل محفوظة على الجهاز", Icons.Filled.Logout) { confirmOut = true }
+            }
+        } }
+        if (msg.isNotEmpty()) item { Text(msg, color = MaterialTheme.colorScheme.error) }
+    }
+    if (confirmOut) AlertDialog(onDismissRequest = { confirmOut = false }, title = { Text("تسجيل الخروج؟") },
+        text = { Text("هيتم فصل الحساب والمزامنة هتتوقف. بياناتك على الجهاز مش هتتمسح، وتقدر ترجع تسجّل دخول تاني بنفس الإيميل.") },
+        confirmButton = { TextButton({ Cloud.signOut(act); app.unlink(); confirmOut = false; tick++; onSignedOut() }) { Text("خروج") } },
+        dismissButton = { TextButton({ confirmOut = false }) { Text("إلغاء") } })
+}
+
+/** صف إعداد: أيقونة بلون + عنوان + شرح + سهم. */
+@Composable fun SettingsRow(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color = Color.Unspecified, onClick: () -> Unit) {
+    val tint = if (color == Color.Unspecified) MaterialTheme.colorScheme.primary else color
+    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

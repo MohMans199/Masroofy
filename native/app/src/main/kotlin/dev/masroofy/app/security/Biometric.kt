@@ -1,20 +1,33 @@
 package dev.masroofy.app.security
 
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.core.hardware.fingerprint.FingerprintManagerCompat
+import androidx.core.os.CancellationSignal
 import androidx.fragment.app.FragmentActivity
 
-/** BiometricPrompt يشتغل محليًا بالكامل ومش بيحتاج إنترنت. */
+/**
+ * فتح بالبصمة: بصمة الإصبع فقط، بدون بصمة الوجه.
+ * بنستخدم FingerprintManager (متوفر من أندرويد 6) بدل BiometricPrompt،
+ * لأن BiometricPrompt بيسمح للنظام يعرض بصمة الوجه كمان على الأجهزة اللي بتعتبرها "قوية".
+ * شغال محليًا بالكامل ومش بيحتاج إنترنت.
+ */
 object Biometric {
-    fun available(a: FragmentActivity) = BiometricManager.from(a).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+    private fun fm(ctx: Context) = FingerprintManagerCompat.from(ctx)
+
+    /** متاح؟ لازم يكون فيه مستشعر بصمة وجوّه بصمة مسجّلة في إعدادات الهاتف. */
+    fun available(a: FragmentActivity): Boolean = runCatching {
+        val m = fm(a); m.isHardwareDetected && m.hasEnrolledFingerprints
+    }.getOrDefault(false)
 
     fun prompt(a: FragmentActivity, title: String, onOk: () -> Unit, onFail: () -> Unit = {}) {
-        val p = BiometricPrompt(a, ContextCompat.getMainExecutor(a), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) = onOk()
-            override fun onAuthenticationError(code: Int, msg: CharSequence) = onFail()
-        })
-        p.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setNegativeButtonText("استخدم الرقم السري").setAllowedAuthenticators(BIOMETRIC_WEAK).build())
+        if (!available(a)) { onFail(); return }
+        var done = false
+        val cb = object : FingerprintManagerCompat.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: FingerprintManagerCompat.AuthenticationResult?) { if (!done) { done = true; onOk() } }
+            override fun onAuthenticationError(errMsgId: Int, errString: CharSequence?) { if (!done) { done = true; onFail() } }
+        }
+        runCatching { fm(a).authenticate(null, 0, CancellationSignal(), cb, Handler(Looper.getMainLooper())) }.onFailure { onFail() }
     }
 }

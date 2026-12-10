@@ -33,6 +33,23 @@ object Ink {
     val transferBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF12293F) else Color(0xFFE7F0FB)
     val warnBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF3A2E10) else Color(0xFFFFF5DE)
     val neutralBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF172420) else Color(0xFFF0F4F2)
+    // ألوان إضافية: كل نوع من الأدوات له لون ثابت عشان العين تفصل الحاجات عن بعضها بسرعة.
+    val debt: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFFB4A2) else Color(0xFF9C3B1B)
+    val debtBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF3A1E15) else Color(0xFFFDEDE6)
+    val trust: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7FE0D0) else Color(0xFF0B6B5F)
+    val trustBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF0F2F2B) else Color(0xFFE3F6F2)
+    val jam: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFC9B6FF) else Color(0xFF5B3DBD)
+    val jamBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF241C3D) else Color(0xFFEFE9FC)
+    val goal: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF9BE59B) else Color(0xFF1F7A33)
+    val goalBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF15301A) else Color(0xFFE6F6E8)
+    val invest: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF9FB8FF) else Color(0xFF2A3F9E)
+    val investBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF1B2340) else Color(0xFFE8ECFB)
+    val bill: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFFC98A) else Color(0xFF8A4B00)
+    val billBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF35240D) else Color(0xFFFDF0DF)
+    val zakat: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFE8C77A) else Color(0xFF6B4E00)
+    val zakatBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF2E2612) else Color(0xFFFAF3DF)
+    val tool: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFA9C7D8) else Color(0xFF26566B)
+    val toolBg: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF17272E) else Color(0xFFE9F2F6)
     /** لون نقطة التحليل حسب خطورته. */
     @Composable fun levelColor(level: String): Color = when (level) {
         "bad" -> expense; "warn" -> warn; else -> info

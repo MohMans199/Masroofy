@@ -3,6 +3,8 @@ package dev.masroofy.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -42,7 +44,11 @@ private val HIDDEN = setOf("id", "name", "who", "ts", "u", "h", "pin", "plen", "
             TextButton({ if (idx < months.size - 1) idx++ }, enabled = idx < months.size - 1) { Text("◀ أقدم") }; Text(m, style = MaterialTheme.typography.titleLarge)
             TextButton({ if (idx > 0) idx-- }, enabled = idx > 0) { Text("أحدث ▶") } } }
         item { Card { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("الدخل: ${fmt(f.income)}   •   المصروف: ${fmt(f.expense)}   •   الادخار: ${f.savingPct}%", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("دخل ${fmt(f.income)}", style = MaterialTheme.typography.titleMedium, color = Ink.income)
+                Text("مصروف ${fmt(f.expense)}", style = MaterialTheme.typography.titleMedium, color = Ink.expense)
+                Text("ادخار ${f.savingPct}%", style = MaterialTheme.typography.titleMedium, color = Ink.transfer)
+            }
             pf?.let { Text("الشهر اللي قبله ($prev): دخل ${fmt(it.income)} • مصروف ${fmt(it.expense)}", style = MaterialTheme.typography.bodySmall) }
         } } }
         if (idx == 0) { val today = java.time.LocalDate.now(); val fc = dev.masroofy.core.Advisor.forecast(l, today, 0.0); val dom = today.dayOfMonth
@@ -54,10 +60,16 @@ private val HIDDEN = setOf("id", "name", "who", "ts", "u", "h", "pin", "plen", "
                 if (fc.avg > 0) { Text("معدل الصرف اليومي: ${fmt(fc.avg)} • المتوقع تصرفه بنهاية الشهر: ${fmt(fc.projOut)}")
                     Text(if (fc.endLiq >= 0) "المتوقع يتبقى من السيولة: ${fmt(fc.endLiq)}" else "تنبيه: السيولة ممكن تنقص ${fmt(-fc.endLiq)} بنهاية الشهر", style = MaterialTheme.typography.titleSmall)
                     Text("التوقع قبل خصم الالتزامات القادمة (الفواتير والأقساط)؛ شوفها في التنبيهات.", style = MaterialTheme.typography.bodySmall) } } } } }
-        item { Text("المصروف حسب التصنيف", style = MaterialTheme.typography.titleMedium) }
+        item { SectionTitle("المصروف حسب التصنيف", Icons.Filled.PieChart, Ink.expense) }
         items(byCat, key = { it.key }) { (c, v) ->
-            Column { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(c); Text(fmt(v)) }
-                LinearProgressIndicator(progress = { if (f.expense > 0) (v / f.expense).toFloat().coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth()) }
+            val frac = if (f.expense > 0) (v / f.expense).toFloat().coerceIn(0f, 1f) else 0f
+            Column(Modifier.padding(vertical = 2.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(c, style = MaterialTheme.typography.bodyLarge)
+                    Text(fmt(v) + "  ·  " + Math.round(frac * 100) + "%", style = MaterialTheme.typography.titleSmall, color = Ink.expense)
+                }
+                LinearProgressIndicator(progress = { frac }, color = Ink.expense, trackColor = Ink.expenseBg, modifier = Modifier.fillMaxWidth().heightIn(min = 6.dp))
+            }
         }
         item { Text("ملحوظة: المبالغ بالجنيه حسب سعر التحويل المسجّل وقت كل حركة.", style = MaterialTheme.typography.bodySmall) }
     }
