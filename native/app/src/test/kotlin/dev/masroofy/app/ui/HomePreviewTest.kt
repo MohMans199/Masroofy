@@ -27,7 +27,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi", application = android.app.Application::class)
 class HomePreviewTest {
 
     @get:Rule
