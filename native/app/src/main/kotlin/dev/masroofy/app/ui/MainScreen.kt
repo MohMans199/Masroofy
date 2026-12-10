@@ -1,5 +1,6 @@
 package dev.masroofy.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.masroofy.app.MasroofyApp
@@ -55,7 +57,8 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                     Icon(when (t) { Tab.HOME -> Icons.Filled.Home; Tab.ACCOUNTS -> Icons.Filled.AccountBalanceWallet; Tab.OPS -> Icons.Filled.SwapVert; Tab.REPORTS -> Icons.Filled.BarChart; Tab.MORE -> Icons.Filled.Menu }, null)
                 })
             } } },
-        floatingActionButton = { if (screen == null) FloatingActionButton(onClick = { if (ledger.accounts.none { !it.archived }) { addAcc = true; tab = Tab.ACCOUNTS } else sheet = SheetRequest(TxKind.EXPENSE) }) { Icon(Icons.Filled.Add, "إضافة") } }
+        floatingActionButton = { if (screen == null) FloatingActionButton(onClick = { if (ledger.accounts.none { !it.archived }) { addAcc = true; tab = Tab.ACCOUNTS } else sheet = SheetRequest(TxKind.EXPENSE) },
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Filled.Add, "إضافة") } }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             val sc = screen
@@ -65,6 +68,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "invs" -> InvestScreen(env, back) { screen = "prices" }; sc == "prices" -> PricesScreen(env, back)
                 sc == "budgets" -> BudgetsScreen(env, back); sc == "cats" -> CategoriesScreen(env, back)
                 sc == "alerts" -> AlertsScreen(env, back); sc == "calendar" -> CalendarScreen(env, back)
+                sc == "insights" -> InsightsScreen(env, back)
                 sc == "zakat" -> ZakatScreen(env, back); sc == "assistant" -> AssistantScreen(env, back)
                 sc == "recon" -> ReconScreen(env, back); sc == "audit" -> AuditScreen(env, back)
                 sc == "profiles" -> ProfilesScreen(env, back) { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME }
@@ -73,11 +77,18 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
-                Tab.HOME -> HomeTab(ledger, pending, app, onAll = { tab = Tab.OPS }, onCloud = { showCloud = true }, onAddAcc = { addAcc = true },
+                Tab.HOME -> HomeTab(ledger, pending, app, budgets, onAll = { tab = Tab.OPS }, onCloud = { showCloud = true }, onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بدأت المزامنة...") } else showCloud = true },
-                    onBackup = { screen = "backup" }, onUpdate = { screen = "update" }, onOpen = { screen = it })
+                    onBackup = { screen = "backup" }, onUpdate = { screen = "update" }, onOpen = { screen = it },
+                    onAdd = { sheet = SheetRequest(it) })
                 Tab.ACCOUNTS -> AccountsTab(ledger, onQuick = { k, id -> sheet = SheetRequest(k, id) }, onAdd = { addAcc = true }, onDetail = { screen = "acc:$it" })
-                Tab.OPS -> OpsTab(ledger, onOpen = { editTx = it }, onDelete = { id -> scope.launch { repo.deleteTx(id); snack.showSnackbar("اتحذفت. تقدر تسترجعها من سجل العمليات والمحذوفات.") } })
+                Tab.OPS -> OpsTab(ledger, onOpen = { editTx = it }, onDelete = { id ->
+                    val t = ledger.txs.firstOrNull { it.id == id }
+                    scope.launch {
+                        repo.deleteTx(id)
+                        snack.showSnackbar(if (t != null && t.type == TxType.OUT) "اتحذفت وردّت ${fmt(t.egp)} ج.م على حسابك. تقدر تسترجعها من سجل العمليات والمحذوفات."
+                        else if (t != null && t.type == TxType.IN) "اتحذفت واتخصم ${fmt(t.egp)} ج.م من حسابك." else "اتحذفت. تقدر تسترجعها من سجل العمليات والمحذوفات.")
+                    } })
                 Tab.REPORTS -> ReportsTab(ledger)
                 Tab.MORE -> MoreTab(act, app, onCloud = { showCloud = true }, onOpen = { screen = it })
             }
@@ -85,7 +96,9 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
     }
     editTx?.let { t -> TxEditDialog(env, t) { editTx = null } }
     sheet?.let { req ->
-        TxSheet(ledger, req, onDismiss = { sheet = null }, onSave = { txs ->
+        TxSheet(ledger, req, outCats = env.outCats(), inCats = env.inCats(), budgets = budgets,
+            onAddCategory = { k, n -> scope.launch { runCatching { repo.addCategory(k, n) }.onFailure { snack.showSnackbar(it.message ?: "تعذر إضافة البند") } } },
+            onDismiss = { sheet = null }, onSave = { txs ->
             scope.launch {
                 runCatching { repo.addTxs(txs) }.onSuccess { sheet = null; snack.showSnackbar("اتحفظت على جهازك") }.onFailure { snack.showSnackbar(it.message ?: "تعذر الحفظ") }
             }
@@ -95,50 +108,80 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
     if (addAcc) AddAccountDialog(onDismiss = { addAcc = false }) { n, t, o, u, k -> scope.launch { runCatching { repo.addAccount(n, t, o, u, k) }.onSuccess { addAcc = false }.onFailure { snack.showSnackbar(it.message ?: "تعذر الحفظ") } } }
 }
 
-@Composable private fun HomeTab(l: Ledger, pending: Int, app: MasroofyApp, onAll: () -> Unit, onCloud: () -> Unit, onAddAcc: () -> Unit, onSync: () -> Unit, onBackup: () -> Unit, onUpdate: () -> Unit, onOpen: (String) -> Unit) {
+/** الرئيسية: هيرو المبلغ، ٣ كروت إحصاء بألوان مختلفة، تحليل ذكي، المزامنة، اختصارات، وآخر الحركات. */
+@Composable private fun HomeTab(l: Ledger, pending: Int, app: MasroofyApp, budgets: Map<String, Double>, onAll: () -> Unit, onCloud: () -> Unit, onAddAcc: () -> Unit,
+                                onSync: () -> Unit, onBackup: () -> Unit, onUpdate: () -> Unit, onOpen: (String) -> Unit, onAdd: (TxKind) -> Unit) {
     val f = l.flow(); val linked = app.isLinked && app.reg.syncEnabled
     val ago = app.reg.lastOk.let { if (it <= 0) "لسه ما اتزامنش" else java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(it)) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val notes = remember(l.txs.size, budgets, l.accounts.size) { Insights.forLedger(l, budgets) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(20.dp)) {
-                    Text("إجمالي الأموال", style = MaterialTheme.typography.labelLarge)
-                    Text("${fmt(l.holdTotal())} ج.م", style = MaterialTheme.typography.headlineLarge)
-                    Spacer(Modifier.height(8.dp))
-                    Text("السيولة المتاحة: ${fmt(l.liquidMine())}   •   لدى الغير: ${fmt(l.heldWithOthers())}", style = MaterialTheme.typography.bodyMedium)
-                    Text("صافي الثروة: ${fmt(l.netWorth())} ج.م", style = MaterialTheme.typography.titleMedium)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("إجمالي الأموال", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("${fmt(l.holdTotal())} ج.م", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        MiniStat("السيولة المتاحة", fmt(l.liquidMine()), Ink.income)
+                        MiniStat("لدى الغير", fmt(l.heldWithOthers()), Ink.transfer)
+                        MiniStat("صافي الثروة", fmt(l.netWorth()), MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                 }
             }
         }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("الدخل", fmt(f.income), Modifier.weight(1f)); StatCard("المصروف", fmt(f.expense), Modifier.weight(1f)); StatCard("الادخار", "${f.savingPct}%", Modifier.weight(1f))
+        item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("الدخل", fmt(f.income), Ink.income, Ink.incomeBg, Modifier.weight(1f))
+            StatCard("المصروف", fmt(f.expense), Ink.expense, Ink.expenseBg, Modifier.weight(1f))
+            StatCard("الادخار", "${f.savingPct}%", Ink.transfer, Ink.transferBg, Modifier.weight(1f))
         } }
+        item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button({ onAdd(TxKind.EXPENSE) }, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.Remove, null); Spacer(Modifier.width(6.dp)); Text("صرفت") }
+            FilledTonalButton({ onAdd(TxKind.INCOME) }, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("دخل") }
+            FilledTonalButton({ onAdd(TxKind.TRANSFER) }, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.SwapHoriz, null); Spacer(Modifier.width(6.dp)); Text("تحويل") }
+        } }
+        item { SectionTitle("تحليل ذكي", Icons.Filled.Lightbulb, Ink.info, action = { TextButton({ onOpen("insights") }) { Text("الكل") } }) }
+        item { InsightCard(notes, max = 4, onMore = { onOpen("insights") }) }
         if (l.accounts.isEmpty()) item {
-            Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GroupCard(Ink.warnBg) {
                 Text("مفيش حسابات لسه", style = MaterialTheme.typography.titleMedium)
                 Text("هات بياناتك القديمة من السحابة، أو ابدأ بحساب جديد.", style = MaterialTheme.typography.bodyMedium)
                 Button(onCloud, Modifier.fillMaxWidth()) { Text("الدخول وجلب بياناتي من السحابة") }
                 OutlinedButton(onAddAcc, Modifier.fillMaxWidth()) { Text("إضافة حساب جديد") }
-            } }
+            }
         }
-        item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { SectionTitle("حسابك والمزامنة", Icons.Filled.Cloud, MaterialTheme.colorScheme.secondary) }
+        item { GroupCard(if (linked && pending == 0) Ink.incomeBg else Ink.neutralBg) {
             Text(if (linked) (if (pending == 0) "✓ متزامن مع الموقع" else "⟳ $pending تعديل مستني المزامنة") else "محفوظ على جهازك بس. سجّل دخول علشان الموقع والتطبيق يتزامنوا وتتحفظ بياناتك.", style = MaterialTheme.typography.titleMedium)
             if (linked) Text("آخر مزامنة ناجحة: $ago", style = MaterialTheme.typography.bodyMedium)
             if (linked && app.reg.lastError.isNotEmpty()) Text("آخر مشكلة: " + app.reg.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onSync, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.Sync, null); Spacer(Modifier.width(6.dp)); Text(if (linked) "مزامنة" else "دخول") }
-                FilledTonalButton(onBackup, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.Backup, null); Spacer(Modifier.width(6.dp)); Text("نسخ احتياطي") }
-                FilledTonalButton(onUpdate, Modifier.weight(1f).heightIn(min = 56.dp)) { Icon(Icons.Filled.SystemUpdate, null); Spacer(Modifier.width(6.dp)); Text("تحديث") } } } } }
-        item { Text("اختصارات", style = MaterialTheme.typography.titleMedium) }
-        item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(listOf("debts" to "الديون", "trusts" to "الأمانات", "jams" to "الجمعيات"), listOf("bills" to "الفواتير", "goals" to "الأهداف", "calendar" to "التقويم"), listOf("alerts" to "التنبيهات", "budgets" to "الميزانيات", "assistant" to "المساعد")).forEach { r ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { r.forEach { (k, n) -> OutlinedButton({ onOpen(k) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(n) } } } } } }
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("آخر العمليات", style = MaterialTheme.typography.titleMedium); TextButton(onAll) { Text("الكل") } } }
+                Button(onSync, Modifier.weight(1f).heightIn(min = 54.dp)) { Icon(Icons.Filled.Sync, null); Spacer(Modifier.width(6.dp)); Text(if (linked) "مزامنة" else "دخول") }
+                FilledTonalButton(onBackup, Modifier.weight(1f).heightIn(min = 54.dp)) { Icon(Icons.Filled.Backup, null); Spacer(Modifier.width(6.dp)); Text("نسخة") }
+                FilledTonalButton(onUpdate, Modifier.weight(1f).heightIn(min = 54.dp)) { Icon(Icons.Filled.SystemUpdate, null); Spacer(Modifier.width(6.dp)); Text("تحديث") }
+            } } }
+        item { SectionTitle("اختصارات", Icons.Filled.Apps, MaterialTheme.colorScheme.tertiary) }
+        item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                listOf(Triple("debts", "الديون", Icons.Filled.Handshake), Triple("trusts", "الأمانات", Icons.Filled.Shield), Triple("jams", "الجمعيات", Icons.Filled.Groups)),
+                listOf(Triple("bills", "الفواتير", Icons.Filled.Receipt), Triple("goals", "الأهداف", Icons.Filled.Flag), Triple("calendar", "التقويم", Icons.Filled.CalendarMonth)),
+                listOf(Triple("alerts", "التنبيهات", Icons.Filled.Notifications), Triple("budgets", "الميزانيات", Icons.Filled.PieChart), Triple("assistant", "المساعد", Icons.Filled.SmartToy))
+            ).forEach { r ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    r.forEach { (k, n, ic) -> QuickTile(n, ic, when (k) { "debts" -> Ink.expense; "trusts" -> Ink.transfer; "jams" -> Ink.warn; "bills" -> Ink.expense; "goals" -> Ink.income; "calendar" -> Ink.transfer; "alerts" -> Ink.warn; "budgets" -> Ink.income; else -> Ink.info }, { onOpen(k) }, Modifier.weight(1f)) }
+                }
+            } } }
+        item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { SectionTitle("آخر العمليات", Icons.Filled.ReceiptLong, MaterialTheme.colorScheme.onSurfaceVariant, action = { TextButton(onAll) { Text("الكل") } }) } }
         items(l.txs.sortedByDescending { it.ts }.take(5)) { TxRow(l, it, null) }
     }
 }
 
-@Composable private fun StatCard(t: String, v: String, m: Modifier) = Card(m) { Column(Modifier.padding(12.dp)) { Text(t, style = MaterialTheme.typography.labelMedium); Text(v, style = MaterialTheme.typography.titleMedium) } }
+@Composable private fun StatCard(title: String, value: String, color: androidx.compose.ui.graphics.Color, bg: androidx.compose.ui.graphics.Color, m: Modifier) =
+    Card(m, colors = CardDefaults.cardColors(containerColor = bg)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, color = color)
+        }
+    }
 
 @Composable private fun AccountsTab(l: Ledger, onQuick: (TxKind, String) -> Unit, onAdd: () -> Unit, onDetail: (String) -> Unit) {
     var q by remember { mutableStateOf("") }; var open by remember { mutableStateOf<String?>(null) }
@@ -152,8 +195,9 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
             Card(Modifier.fillMaxWidth().clickable { open = if (open == a.id) null else a.id }) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column { Text(a.name, style = MaterialTheme.typography.titleMedium); Text(a.type.key, style = MaterialTheme.typography.labelSmall) }
-                        Text("${fmt(l.balance(a))} ${if (a.unit == "EGP") "ج.م" else a.unit}", style = MaterialTheme.typography.titleMedium)
+                        Column { Text(a.name, style = MaterialTheme.typography.titleMedium); Text(a.type.key, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text("${fmt(l.balance(a))} ${if (a.unit == "EGP") "ج.م" else a.unit}", style = MaterialTheme.typography.titleMedium,
+                            color = if (l.balance(a) < 0) Ink.expense else Ink.income)
                     }
                     if (open == a.id) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton({ onQuick(TxKind.INCOME, a.id) }, Modifier.heightIn(min = 48.dp)) { Text("+") }
@@ -178,17 +222,17 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
 @Composable private fun TxRow(l: Ledger, t: Tx, onDelete: ((String) -> Unit)?, onOpen: ((Tx) -> Unit)? = null) {
     val a = l.accounts.firstOrNull { it.id == t.acc }; val b = l.accounts.firstOrNull { it.id == t.to }
     val title = when (t.type) { TxType.MOVE -> "تحويل ${a?.name ?: "—"} ← ${b?.name ?: "—"}"; TxType.ADJ -> "تسوية رصيد"; else -> t.cat.ifBlank { t.type.key } }
-    ListItem(
-        modifier = if (onOpen != null) Modifier.clickable { onOpen(t) } else Modifier,
-        headlineContent = { Text(title) },
-        supportingContent = { Text(t.ts.replace('T', ' ') + (a?.let { " • " + it.name } ?: "")) },
-        trailingContent = { Row(verticalAlignment = Alignment.CenterVertically) {
-            Text((if (t.type == TxType.MOVE) "" else if (t.sign > 0) "+" else "−") + fmt(t.amt))
+    val tint = when (t.type) { TxType.IN -> Ink.income; TxType.OUT -> Ink.expense; TxType.MOVE -> Ink.transfer; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+    Card(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable { onOpen(t) } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 4.dp, height = 34.dp).background(tint, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(t.ts.replace('T', ' ') + (a?.let { " • " + it.name } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text((if (t.type == TxType.MOVE) "" else if (t.sign > 0) "+" else "−") + fmt(t.amt), style = MaterialTheme.typography.titleMedium, color = tint)
             if (onDelete != null) IconButton({ onDelete(t.id) }) { Icon(Icons.Filled.Delete, "حذف") }
-        } }
-    )
+        }
+    }
 }
-
 
 @Composable private fun AddAccountDialog(onDismiss: () -> Unit, onSave: (String, AccountType, Double, String, Int) -> Unit) {
     var n by remember { mutableStateOf("") }; var t by remember { mutableStateOf(AccountType.CASH) }; var o by remember { mutableStateOf("") }
@@ -210,14 +254,14 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
     var q by remember { mutableStateOf("") }
     val groups = listOf(
         "أموالي" to listOf("debts" to "الديون", "trusts" to "الأمانات", "jams" to "الجمعيات", "bills" to "الفواتير والأقساط", "goals" to "الأهداف", "invs" to "الاستثمارات", "prices" to "أسعار الذهب والعملات", "salary" to "الراتب والتذكيرات"),
-        "تخطيط وتحليل" to listOf("budgets" to "الميزانيات", "calendar" to "التقويم", "alerts" to "التنبيهات", "zakat" to "حاسبة الزكاة", "assistant" to "المساعد المالي"),
+        "تخطيط وتحليل" to listOf("insights" to "التحليل الذكي", "budgets" to "الميزانيات", "calendar" to "التقويم", "alerts" to "التنبيهات", "zakat" to "حاسبة الزكاة", "assistant" to "المساعد المالي"),
         "ضبط البيانات" to listOf("recon" to "جرد الحسابات", "cats" to "بنود الدخل والمصروف", "audit" to "سجل العمليات والمحذوفات", "profiles" to "الملفات الشخصية"),
         "النظام" to listOf("backup" to "النسخ الاحتياطي", "security" to "الأمان والرقم السري", "update" to "تحديث التطبيق"))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { OutlinedTextField(q, { q = it }, label = { Text("ابحث في المزيد") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-        if (q.isBlank() || "الحساب والمزامنة جوجل سحابة تسجيل دخول استيراد".contains(q)) item { Card(Modifier.fillMaxWidth().clickable { onCloud() }) { Text("الحساب والمزامنة والاستيراد", Modifier.padding(18.dp), style = MaterialTheme.typography.titleMedium) } }
+        if (q.isBlank() || "الحساب والمزامنة جوجل سحابة تسجيل دخول استيراد".contains(q)) item { GroupCard(Ink.transferBg, onClick = onCloud) { Text("الحساب والمزامنة والاستيراد", style = MaterialTheme.typography.titleMedium) } }
         groups.forEach { (g, items) -> val f = items.filter { q.isBlank() || it.second.contains(q) }
-            if (f.isNotEmpty()) { item(key = "g$g") { Text(g, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp)) }
+            if (f.isNotEmpty()) { item(key = "g$g") { SectionTitle(g, Icons.Filled.Folder, MaterialTheme.colorScheme.onSurfaceVariant) }
                 f.forEach { (k, n) -> item(key = k) { Card(Modifier.fillMaxWidth().clickable { onOpen(k) }) { Text(n, Modifier.padding(18.dp), style = MaterialTheme.typography.titleMedium) } } } } }
         if (q.isBlank() || "البصمة الأمان".contains(q)) item { Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
