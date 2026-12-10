@@ -9,21 +9,21 @@
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
-> Task :app:processDebugGoogleServices
 > Task :app:checkDebugAarMetadata
+> Task :app:processDebugGoogleServices
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:mergeDebugResources
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
 > Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
@@ -35,9 +35,10 @@
 
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/security/Biometric.kt:4:8 'class FingerprintManager : Any' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:190:141 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:298:50 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:346:83 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Held.kt:37:52 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:216:141 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:324:50 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:372:83 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:57:84 'val Icons.Filled.Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Login.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:116:79 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:127:93 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
@@ -52,8 +53,8 @@ w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/mas
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796906763572.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796911702744.json
 
-BUILD SUCCESSFUL in 35s
+BUILD SUCCESSFUL in 27s
 33 actionable tasks: 31 executed, 2 up-to-date
 EXIT=0
