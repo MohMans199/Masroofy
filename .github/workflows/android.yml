@@ -62,3 +62,20 @@ jobs:
           git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
           git add site/android-latest.json; git commit -m "android-latest.json ${{ steps.v.outputs.name }} [skip ci]" || true
           git push
+      # صورة للشاشة الحقيقية من غير محاكي: Robolectric بيرسم نفس كود الواجهة على JVM.
+      # لو فشلت، البناء والإصدار بيكمّلوا عادي — دي مجرد صورة للتوثيق.
+      - name: صورة الشاشة (بدون محاكي)
+        continue-on-error: true
+        working-directory: native
+        run: ./gradlew :app:testDebugUnitTest --tests '*HomePreviewTest*' --info
+      - name: نشر صورة الشاشة
+        continue-on-error: true
+        run: |
+          F=native/app/build/ui-preview/home.png
+          if [ ! -f "$F" ]; then echo "مفيش صورة اتولدت"; exit 0; fi
+          mkdir -p docs/ui && cp "$F" docs/ui/home.png
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git add docs/ui/home.png
+          git commit -m "docs: صورة شاشة الرئيسية [skip ci]" || true
+          git pull --rebase --autostash -q || true
+          git push || true

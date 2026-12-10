@@ -90,7 +90,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
-                Tab.HOME -> HomeTab(ledger, app, budgets, onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
+                Tab.HOME -> HomeTab(ledger, budgets, onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true },
                     onOpen = { screen = it }, onAdd = { sheet = SheetRequest(it) })
                 Tab.ACCOUNTS -> AccountsTab(ledger, onQuick = { k, id -> sheet = SheetRequest(k, id) }, onAdd = { addAcc = true }, onDetail = { screen = "acc:$it" })
@@ -122,8 +122,8 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
 
 /** الرئيسية بالترتيب اللي المستخدم طلبه: الإجمالي ← الحسابات ← صرفت/دخل/تحويل ← الديون والأمانات والجمعيات ← التحليل الذكي ← آخر العمليات. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun HomeTab(l: Ledger, app: MasroofyApp, budgets: Map<String, Double>, onAll: () -> Unit, onAddAcc: () -> Unit,
-                                onSync: () -> Unit, onOpen: (String) -> Unit, onAdd: (TxKind) -> Unit) {
+@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
+                                onSync: () -> Unit = {}, onOpen: (String) -> Unit = {}, onAdd: (TxKind) -> Unit = {}) {
     val f = l.flow()
     val notes = remember(l.txs.size, budgets, l.accounts.size) { Insights.forLedger(l, budgets) }
     var refreshing by remember { mutableStateOf(false) }
