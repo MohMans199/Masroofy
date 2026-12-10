@@ -1,24 +1,25 @@
 package dev.masroofy.app.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.platform.ComposeView
 import dev.masroofy.core.Account
 import dev.masroofy.core.AccountType
 import dev.masroofy.core.Ledger
 import dev.masroofy.core.Tx
 import dev.masroofy.core.TxType
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /**
@@ -29,9 +30,6 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi", application = android.app.Application::class)
 class HomePreviewTest {
-
-    @get:Rule
-    val rule = createComposeRule()
 
     private fun demoLedger(): Ledger {
         val accs = listOf(
@@ -55,17 +53,38 @@ class HomePreviewTest {
 
     @Test
     fun home() {
-        rule.setContent {
-            MasroofyTheme {
-                Surface(Modifier.fillMaxSize()) { HomeTab(demoLedger(), budgets) }
-            }
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val w = 1080
+        val h = 2340
+        lateinit var view: ComposeView
+        activity.runOnUiThread {
+            view = ComposeView(activity)
+            view.setContent { MasroofyTheme { Surface(Modifier.fillMaxSize()) { HomeTab(demoLedger(), budgets) } } }
+            activity.setContentView(view)
         }
-        rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(60)
+        }
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, w, h)
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(60)
+        }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        activity.runOnUiThread { view.draw(canvas) }
+        ShadowLooper.idleMainLooper()
+
         val out = File("build/ui-preview/home.png")
         out.parentFile?.mkdirs()
         out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("PREVIEW_OK " + out.absolutePath + " " + bmp.width + "x" + bmp.height)
-        check(bmp.width > 100 && bmp.height > 100) { "الصورة فاضية" }
+        // نتأكد إن فيه حاجة اتقرأت فعلًا (مش صورة فاضية بالكامل)
+        var nonEmpty = 0
+        for (y in 0 until h step 20) for (x in 0 until w step 20) if (bmp.getPixel(x, y) != 0) nonEmpty++
+        println("PREVIEW_PIXELS $nonEmpty")
+        check(nonEmpty > 50) { "الصورة فاضية" }
     }
 }
