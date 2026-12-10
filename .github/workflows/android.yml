@@ -67,15 +67,21 @@ jobs:
       - name: صورة الشاشة (بدون محاكي)
         continue-on-error: true
         working-directory: native
-        run: ./gradlew :app:testDebugUnitTest --tests '*HomePreviewTest*' --info
+        run: |
+          set +e
+          ./gradlew :app:testDebugUnitTest --tests '*HomePreviewTest*' > render.log 2>&1
+          echo "EXIT=$?" >> render.log
+          tail -60 render.log
+          mkdir -p ../docs/ui
+          cp render.log ../docs/ui/render.log 2>/dev/null || true
+          if [ -f app/build/ui-preview/home.png ]; then cp app/build/ui-preview/home.png ../docs/ui/home.png; fi
+          exit 0
       - name: نشر صورة الشاشة
         continue-on-error: true
         run: |
-          F=native/app/build/ui-preview/home.png
-          if [ ! -f "$F" ]; then echo "مفيش صورة اتولدت"; exit 0; fi
-          mkdir -p docs/ui && cp "$F" docs/ui/home.png
           git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
-          git add docs/ui/home.png
-          git commit -m "docs: صورة شاشة الرئيسية [skip ci]" || true
+          if [ ! -d docs/ui ]; then echo "مفيش مخرجات"; exit 0; fi
+          git add docs/ui
+          git commit -m "docs: صورة الشاشة وسجل الرسم [skip ci]" || true
           git pull --rebase --autostash -q || true
           git push || true
