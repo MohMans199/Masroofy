@@ -55,7 +55,7 @@ class HomePreviewTest {
     fun home() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val w = 1080
-        val h = 3400   // أطول من شاشة الموبايل عشان الصورة توري الشاشة كلها
+        val h = 5200   // أطول من شاشة الموبايل عشان الصورة توري الشاشة كلها
         lateinit var view: ComposeView
         activity.runOnUiThread {
             view = ComposeView(activity)
