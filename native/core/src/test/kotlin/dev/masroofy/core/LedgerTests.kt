@@ -14,7 +14,7 @@ fun main() {
         val r = Rates.fromState(mapOf("ts" to 1000.0, "src" to "t", "usd" to 50.0, "gold24" to 4800.0))
         val l = Ledger(listOf(cashA, usdA, gold), emptyList(), priceBook = r)
         check("R2 دولار 100 × 50 = 5000", near(l.valueEgp(usdA), 5000.0))
-        check("R3 ذهب 21 مشتق من 24: 5 × 4800×21/24 = 21000", near(l.valueEgp(gold), 21000.0) && near(l.holdTotal(), 27000.0))
+        check("R3 ذهب 21 مشتق من 24: 5 × 4800×21/24 = 21000", near(l.valueEgp(gold), 21000.0) && near(l.holdTotal(), 1000.0) && near(l.goldGrams(), 5.0))
         check("R4 سعر عيار 21 المباشر أولى", near(Rates(mapOf("gold21" to 4000.0, "gold24" to 4800.0)).unitRate("g", 21), 4000.0))
         check("R5 gold قديم بيتحوّل لعيار 21", near(Rates.fromState(mapOf("gold" to 3900.0)).unitRate("g", 21), 3900.0))
         check("R6 حداثة السعر", r.isStale(1000L + 3 * 86_400_000L) && !r.isStale(1000L + 3600_000L) && Rates.EMPTY.isStale(5))
@@ -51,7 +51,7 @@ fun main() {
 
     // أموال لدى الغير: أصل، لا سيولة
     l = L(Tx("6", TxType.MOVE, "2026-01-05T09:00", acc = "c", to = "m", amt = 400.0))
-    check("T8 withp counts in total not liquid", near(l.balance(mom), 400.0) && near(l.heldWithOthers(), 400.0) && near(l.liquidAll(), 5700.0) && near(l.holdTotal(), 6100.0))
+    check("T8 withp counts in total not liquid", near(l.balance(mom), 400.0) && near(l.heldWithOthers(), 400.0) && near(l.liquidAll(), 5700.0) && near(l.holdTotal(), 6000.0) && near(l.goldGrams(), 0.0))
     check("T9 net worth unchanged by moving to withp", near(l.netWorth(), L().netWorth()))
 
     // دين: سلفة ثم تحصيل جزئي في حساب

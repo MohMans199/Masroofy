@@ -59,7 +59,7 @@ import dev.masroofy.app.security.Biometric
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("مزامنة تلقائية", style = MaterialTheme.typography.titleMedium)
-                        Text(if (app.reg.lastOk > 0) "آخر مزامنة " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(app.reg.lastOk)) else "لسه ما اتزامنش", style = MaterialTheme.typography.bodySmall)
+                        Text(if (app.reg.lastOk > 0) "آخر مزامنة " + agoAr(app.reg.lastOk) else "لسه ما اتزامنش", style = MaterialTheme.typography.bodySmall)
                     }
                     Switch(app.reg.syncEnabled, { v ->
                         app.reg.syncEnabled = v
@@ -145,5 +145,17 @@ import dev.masroofy.app.security.Biometric
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** وقت المزامنة بالعربي: من كام دقيقة/ساعة/يوم. */
+internal fun agoAr(t: Long, now: Long = System.currentTimeMillis()): String {
+    if (t <= 0) return "لسه ما اتزامنش"
+    val m = (now - t) / 60000L
+    return when {
+        m < 1 -> "دلوقتي"
+        m < 60 -> "من $m دقيقة"
+        m < 1440 -> "من ${m / 60} ساعة"
+        else -> "من ${m / 1440} يوم"
     }
 }

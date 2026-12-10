@@ -27,7 +27,19 @@ class Ledger(val accounts: List<Account>, txs: List<Tx>, val debts: List<Debt> =
     fun valueEgp(a: Account) = balance(a) * rates(a)
     private fun accsVal(f: (Account) -> Boolean) = accounts.filter(f).sumOf { valueEgp(it) }
 
-    fun holdTotal() = accsVal { true }
+    /** الإجمالي = الفلوس بس: حسابات الجنيه (كاش/بنك/محفظة/لدى الغير/غيرها) — مجموع مباشر بدون تقدير.
+     *  الذهب بيتحسب بالجرام في قسم لوحده، والعملات الأجنبية بحسابها، ومش بيدخلوا في الإجمالي. */
+    fun holdTotal() = accsVal { it.unit == "EGP" }
+
+    /** الذهب بالجرام: مجموع كل عيار لوحده (21 افتراضي لو العيار مش متسجل). */
+    fun goldByKarat(): List<Pair<Int, Double>> =
+        accounts.filter { it.unit == "g" && !it.archived }
+            .groupBy { if (it.karat == 0) 21 else it.karat }
+            .map { (k, list) -> k to r3(list.sumOf { balance(it) }) }
+            .filter { it.second != 0.0 }
+            .sortedByDescending { it.first }
+
+    fun goldGrams() = r3(accounts.filter { it.unit == "g" && !it.archived }.sumOf { balance(it) })
     fun liquidAll() = accsVal { it.type.liquid }
     /** أمانات موجودة داخل حسابات (تتخصم من السيولة المتاحة). */
     fun trustInAcc(): Double =

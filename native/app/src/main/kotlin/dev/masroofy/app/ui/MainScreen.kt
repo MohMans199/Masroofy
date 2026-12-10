@@ -84,6 +84,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "insights" -> InsightsScreen(env, back)
                 sc == "profile" -> ProfileScreen(env, back, onOpen = { screen = it }, onCloud = { showCloud = true },
                     onSignedOut = { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME })
+                sc == "held" -> HeldScreen(env, back)
                 sc == "zakat" -> ZakatScreen(env, back); sc == "assistant" -> AssistantScreen(env, back)
                 sc == "recon" -> ReconScreen(env, back); sc == "audit" -> AuditScreen(env, back)
                 sc == "profiles" -> ProfilesScreen(env, back) { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME }
@@ -92,7 +93,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
-                Tab.HOME -> HomeTab(ledger, budgets, onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
+                Tab.HOME -> HomeTab(ledger, budgets, settings = settings, onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true },
                     onOpen = { screen = it }, onAdd = { sheet = SheetRequest(it) })
                 Tab.ACCOUNTS -> AccountsTab(ledger, onQuick = { k, id -> sheet = SheetRequest(k, id) }, onAdd = { addAcc = true }, onDetail = { screen = "acc:$it" })
@@ -122,23 +123,26 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
     if (addAcc) AddAccountDialog(onDismiss = { addAcc = false }) { n, t, o, u, k -> scope.launch { runCatching { repo.addAccount(n, t, o, u, k) }.onSuccess { addAcc = false }.onFailure { snack.showSnackbar(it.message ?: "تعذر الحفظ") } } }
 }
 
-/** الرئيسية بالترتيب اللي المستخدم طلبه: الإجمالي ← الحسابات ← صرفت/دخل/تحويل ← الديون والأمانات والجمعيات ← التحليل الذكي ← آخر العمليات. */
+/** الرئيسية: الإجمالي ← صرفت/دخل/تحويل ← الدخل/المصروف/الادخار ← الحسابات ← الذهب (بالجرام) ← حاجات معايا ← الديون والأمانات والجمعيات ← التحليل الذكي ← آخر العمليات. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
+@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, settings: Map<String, String> = emptyMap(), onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
                                 onSync: () -> Unit = {}, onOpen: (String) -> Unit = {}, onAdd: (TxKind) -> Unit = {}) {
     val f = l.flow()
     val notes = remember(l.txs.size, budgets, l.accounts.size) { Insights.forLedger(l, budgets) }
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(refreshing) { if (refreshing) { onSync(); kotlinx.coroutines.delay(3000); refreshing = false } }
-    val live = l.accounts.filter { !it.archived }
+    val money = l.accounts.filter { !it.archived && it.unit == "EGP" }
+    val golds = l.accounts.filter { !it.archived && it.unit == "g" }
+    val held = heldCount(settings)
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("الإجمالي", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("${fmt(l.holdTotal())} ج.م", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("الإجمالي", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("${fmt(l.holdTotal())} ج.م", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("مجموع فلوسك في كل الحسابات", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             MiniStat("السيولة المتاحة", fmt(l.liquidMine()), Ink.income)
                             MiniStat("لدى الغير", fmt(l.heldWithOthers()), Ink.transfer)
@@ -147,35 +151,57 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                     }
                 }
             }
-            item { SectionTitle("الحسابات", Icons.Filled.AccountBalanceWallet, MaterialTheme.colorScheme.secondary, action = { TextButton(onAddAcc) { Text("إضافة") } }) }
-            item {
-                GroupCard(Ink.neutralBg) {
-                    if (live.isEmpty()) Text("مفيش حسابات لسه. دوس إضافة وابدأ بحساب واحد.", style = MaterialTheme.typography.bodyMedium)
-                    live.forEachIndexed { i, a ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        val bal = l.balance(a)
-                        Row(Modifier.fillMaxWidth().clickable { onOpen("acc:" + a.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(a.name, style = MaterialTheme.typography.titleMedium)
-                                Text(typeLabel(a) + " · " + unitLabel(a), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text("${fmt(bal)} ${unitLabel(a)}", style = MaterialTheme.typography.titleMedium, color = if (bal < 0) Ink.expense else Ink.income)
-                            Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val cp = PaddingValues(horizontal = 6.dp)
-                val ts = MaterialTheme.typography.labelLarge
-                Button({ onAdd(TxKind.EXPENSE) }, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = cp) { Icon(Icons.Filled.Remove, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("صرفت", style = ts, maxLines = 1, softWrap = false) }
-                FilledTonalButton({ onAdd(TxKind.INCOME) }, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = cp) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("دخل", style = ts, maxLines = 1, softWrap = false) }
-                FilledTonalButton({ onAdd(TxKind.TRANSFER) }, Modifier.weight(1f).heightIn(min = 56.dp), contentPadding = cp) { Icon(Icons.Filled.SwapHoriz, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("تحويل", style = ts, maxLines = 1, softWrap = false) }
+                val ts = MaterialTheme.typography.titleMedium
+                Button({ onAdd(TxKind.EXPENSE) }, Modifier.weight(1f).heightIn(min = 64.dp), contentPadding = cp) { Icon(Icons.Filled.Remove, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("صرفت", style = ts, maxLines = 1, softWrap = false) }
+                FilledTonalButton({ onAdd(TxKind.INCOME) }, Modifier.weight(1f).heightIn(min = 64.dp), contentPadding = cp) { Icon(Icons.Filled.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("دخل", style = ts, maxLines = 1, softWrap = false) }
+                FilledTonalButton({ onAdd(TxKind.TRANSFER) }, Modifier.weight(1f).heightIn(min = 64.dp), contentPadding = cp) { Icon(Icons.Filled.SwapHoriz, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("تحويل", style = ts, maxLines = 1, softWrap = false) }
             } }
             item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatCard("الدخل", fmt(f.income), Ink.income, Ink.incomeBg, Modifier.weight(1f))
                 StatCard("المصروف", fmt(f.expense), Ink.expense, Ink.expenseBg, Modifier.weight(1f))
                 StatCard("الادخار", "${f.savingPct}%", Ink.transfer, Ink.transferBg, Modifier.weight(1f))
+            } }
+            item { SectionTitle("الحسابات", Icons.Filled.AccountBalanceWallet, MaterialTheme.colorScheme.secondary, action = { TextButton(onAddAcc) { Text("إضافة", style = MaterialTheme.typography.titleMedium) } }) }
+            item {
+                GroupCard(Ink.neutralBg) {
+                    if (money.isEmpty()) Text("مفيش حسابات لسه. دوس إضافة وابدأ بحساب واحد.", style = MaterialTheme.typography.bodyLarge)
+                    money.forEachIndexed { i, a ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val bal = l.balance(a)
+                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { onOpen("acc:" + a.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, style = MaterialTheme.typography.titleLarge)
+                                Text(typeLabel(a), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("${fmt(bal)} ج.م", style = MaterialTheme.typography.titleLarge, color = if (bal < 0) Ink.expense else Ink.income)
+                            Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            if (golds.isNotEmpty()) {
+                item { SectionTitle("الذهب (بالجرام)", Icons.Filled.Star, Ink.jam) }
+                item { GroupCard(Ink.jamBg) {
+                    golds.forEachIndexed { i, a ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val g = l.balance(a)
+                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { onOpen("acc:" + a.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, style = MaterialTheme.typography.titleLarge)
+                                Text("عيار " + a.karat, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("${fmt(g)} جرام", style = MaterialTheme.typography.titleLarge, color = Ink.jam)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("إجمالي الذهب: ${fmt(l.goldGrams())} جرام", style = MaterialTheme.typography.titleMedium, color = Ink.jam)
+                } }
+            }
+            item { SectionTitle("حاجات معايا", Icons.Filled.ShoppingCart, Ink.tool) }
+            item { GroupCard(Ink.toolBg) {
+                MoneyRow("حاجات معايا", if (held == 0) "حاجات شايلها لناس تانية — دوس تضيف" else "$held حاجة شايلها لناس تانية", Ink.tool) { onOpen("held") }
             } }
             item { SectionTitle("الديون والأمانات والجمعيات", Icons.Filled.Handshake, MaterialTheme.colorScheme.tertiary) }
             item { GroupCard(Ink.transferBg) {
@@ -185,9 +211,9 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 MoneyRow("الجمعيات", "${fmt(l.jamsNet)} ج.م", if (l.jamsNet < 0) Ink.expense else Ink.income) { onOpen("jams") }
             } }
-            item { SectionTitle("التحليل الذكي", Icons.Filled.Lightbulb, Ink.info, action = { TextButton({ onOpen("insights") }) { Text("الكل") } }) }
+            item { SectionTitle("التحليل الذكي", Icons.Filled.Lightbulb, Ink.info, action = { TextButton({ onOpen("insights") }) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) }
             item { InsightCard(notes, max = 4, onMore = { onOpen("insights") }) }
-            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { SectionTitle("آخر العمليات", Icons.Filled.ReceiptLong, MaterialTheme.colorScheme.onSurfaceVariant, action = { TextButton(onAll) { Text("الكل") } }) } }
+            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { SectionTitle("آخر العمليات", Icons.Filled.ReceiptLong, MaterialTheme.colorScheme.onSurfaceVariant, action = { TextButton(onAll) { Text("الكل", style = MaterialTheme.typography.titleMedium) } }) } }
             items(l.txs.sortedByDescending { it.ts }.take(5)) { TxRow(l, it, null) }
         }
     }
@@ -200,10 +226,10 @@ private fun typeLabel(a: Account) = when (a.type) {
 private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit == "g") "جرام" else a.unit
 
 @Composable private fun MoneyRow(title: String, sub: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable { onClick() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = color)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = color)
         }
         Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
