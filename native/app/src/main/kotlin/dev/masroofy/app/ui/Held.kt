@@ -1,5 +1,6 @@
 package dev.masroofy.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -88,4 +89,51 @@ private fun encode(items: List<HeldItem>): String = items.joinToString("\n") { i
         confirmButton = { Button({ if (name.isNotBlank()) onSave(name.trim(), owner.trim(), note.trim()) }, enabled = name.isNotBlank()) { Text("احفظ") } },
         dismissButton = { TextButton(onDismiss) { Text("إلغاء") } }
     )
+}
+
+/** قسم واحد للأمانات والديون: الديون والأمانات والجمعيات وحاجات معايا — كلها جوه قسم واحد. */
+@Composable fun AssetsHubScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val l = env.ledger
+    val held = heldItems(env.settings).size
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(onBack) { Icon(Icons.Filled.ArrowBack, "رجوع") }
+            Text("الأمانات والديون", style = MaterialTheme.typography.headlineSmall)
+        }
+        Text("كل اللي ليك وكل اللي عليك وكل اللي شايله لناس، في مكان واحد.",
+            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GroupCard(Ink.transferBg) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onOpen("debts") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("الديون", style = MaterialTheme.typography.titleLarge)
+                    Text("ليا ${fmt(l.owedToMe())} · عليّا ${fmt(l.iOwe())}", style = MaterialTheme.typography.bodyMedium, color = Ink.expense)
+                }
+                Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onOpen("trusts") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("الأمانات", style = MaterialTheme.typography.titleLarge)
+                    Text("عندي ${fmt(l.trustLeftTotal())} · عند غيري ${fmt(l.trustAsideTotal())}", style = MaterialTheme.typography.bodyMedium, color = Ink.transfer)
+                }
+                Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onOpen("jams") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("الجمعيات", style = MaterialTheme.typography.titleLarge)
+                    Text("${fmt(l.jamsNet)} ج.م", style = MaterialTheme.typography.bodyMedium, color = if (l.jamsNet < 0) Ink.expense else Ink.income)
+                }
+                Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onOpen("held") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("حاجات معايا", style = MaterialTheme.typography.titleLarge)
+                    Text(if (held == 0) "حاجات شايلها لناس تانية" else "$held حاجة شايلها لناس تانية", style = MaterialTheme.typography.bodyMedium, color = Ink.tool)
+                }
+                Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
