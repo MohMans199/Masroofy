@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:33:26" hostname="runnervmr193z" time="3.437">
+<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:39:04" hostname="ip-10-0-140-217" time="3.305">
   <properties/>
-  <testcase name="settingsGroup" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.546"/>
-  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.968"/>
-  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.923"/>
-  <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings-group.png 1080x4200
-PREVIEW_PIXELS settings-group 11340
+  <testcase name="settingsGroup" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.475"/>
+  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.928"/>
+  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.901"/>
+  <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings-group.png 1080x5200
+PREVIEW_PIXELS settings-group 14040
 PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/tools.png 1080x1050
 PREVIEW_PIXELS tools 2862
-PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings.png 1080x900
-PREVIEW_PIXELS settings 2430
+PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings.png 1080x1400
+PREVIEW_PIXELS settings 3780
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
