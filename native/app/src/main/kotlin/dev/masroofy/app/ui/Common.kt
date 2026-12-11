@@ -106,3 +106,19 @@ fun accOpts(env: Env, withOut: String?, first: String? = null): List<Pair<String
 fun pctOf(a: Double, b: Double) = if (b > 0) a / b else 0.0
 fun txLine(t: J): String { val k = mapOf("in" to "دخل", "out" to "مصروف", "move" to "تحويل", "tin" to "أمانة", "tout" to "أمانة", "dnew" to "دين", "dpay" to "دين", "jpay" to "جمعية", "jget" to "جمعية", "iout" to "استثمار", "iin" to "استثمار", "adj" to "تسوية")[str(t["t"])] ?: str(t["t"])
     return k + " · " + fmt(num(t["amt"])) + (if (str(t["cat"]).isNotEmpty()) " · " + str(t["cat"]) else "") + (if (str(t["note"]).isNotEmpty()) " · " + str(t["note"]) else "") + " · " + str(t["ts"]).take(16).replace('T', ' ') }
+
+private val AR_MONTHS = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+/** وقت الحركة بالعربي: النهارده/امبارح + الساعة، أو التاريخ لو أقدم. */
+fun txTimeAr(ts: String, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): String {
+    val d = runCatching { java.time.LocalDateTime.parse(ts.take(16)) }.getOrNull() ?: return ts.replace('T', ' ')
+    val day = d.toLocalDate()
+    val hh = when { d.hour == 0 -> "12"; d.hour > 12 -> (d.hour - 12).toString(); else -> d.hour.toString() }
+    val clock = hh + ":" + d.minute.toString().padStart(2, '0') + (if (d.hour < 12) " ص" else " م")
+    return when (day) {
+        now.toLocalDate() -> "النهارده " + clock
+        now.toLocalDate().minusDays(1) -> "امبارح " + clock
+        else -> day.dayOfMonth.toString() + " " + AR_MONTHS[day.monthValue - 1] + " · " + clock
+    }
+}
+
