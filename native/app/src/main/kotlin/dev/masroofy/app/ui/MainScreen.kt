@@ -266,7 +266,8 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val accName = a?.name ?: if (t.acc.isEmpty()) "معايا (مش في حساب)" else "حساب محذوف"
-    val sub = (listOf(accName) + listOfNotNull(t.note.trim().takeIf { it.isNotEmpty() && it != title }) + listOf(t.ts.replace('T', ' '))).joinToString(" · ")
+    val note = t.note.trim().takeIf { it.isNotEmpty() && it != title }
+    val sub = accName + " · " + txTimeAr(t.ts)
     Card(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable { onOpen(t) } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 4.dp, height = 34.dp).background(tint, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
@@ -278,6 +279,7 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
                         modifier = Modifier.background(tint.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 }
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text((if (t.type == TxType.MOVE) "" else if (t.sign > 0) "+" else "−") + fmt(t.amt), style = MaterialTheme.typography.titleMedium, color = tint)
             if (onDelete != null) IconButton({ onDelete(t.id) }) { Icon(Icons.Filled.Delete, "حذف") }

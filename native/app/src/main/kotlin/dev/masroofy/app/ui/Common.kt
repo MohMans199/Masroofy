@@ -39,16 +39,16 @@ fun txTitle(l: Ledger, t: Tx): String {
     val trustName = { id: String -> l.trusts.firstOrNull { it.id == id }?.name ?: "—" }
     val debt = l.debts.firstOrNull { it.id == t.ref }
     return when (t.type) {
-        TxType.MOVE -> "تحويل من ${accName(t.acc)} إلى ${accName(t.to)}"
+        TxType.MOVE -> "من ${accName(t.acc)} إلى ${accName(t.to)}"
         TxType.ADJ -> "تسوية رصيد" + (if (t.reason.isNotBlank()) ": " + t.reason else "")
-        TxType.TRUST_IN -> (if (t.kind == "refill") "رجّعت للأمانة: " else "استلام أمانة: ") + trustName(t.ref)
-        TxType.TRUST_OUT -> when (t.kind) {
+        TxType.TRUST_IN -> if (l.trusts.none { it.id == t.ref }) "أمانة محذوفة" else (if (t.kind == "refill") "رجّعت للأمانة: " else "استلام أمانة: ") + trustName(t.ref)
+        TxType.TRUST_OUT -> if (l.trusts.none { it.id == t.ref }) "أمانة محذوفة" else when (t.kind) {
             "return" -> "تسليم أمانة: " + trustName(t.ref)
             "borrow" -> "سحبت من أمانة لنفسي: " + trustName(t.ref)
             else -> "صرف من أمانة: " + trustName(t.ref)
         }
-        TxType.DEBT_NEW -> (if (debt?.dir == DebtDir.FOR_ME) "سلّفت " else "استلفت من ") + (debt?.who ?: t.note.ifBlank { "—" })
-        TxType.DEBT_PAY -> (if (debt?.dir == DebtDir.FOR_ME) "تحصيل من " else "سداد لـ ") + (debt?.who ?: t.note.ifBlank { "—" })
+        TxType.DEBT_NEW -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "سلّفت " else "استلفت من ") + debt.who.ifBlank { t.note.ifBlank { "دين" } }
+        TxType.DEBT_PAY -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "تحصيل من " else "سداد لـ ") + debt.who.ifBlank { t.note.ifBlank { "دين" } }
         TxType.JAM_PAY -> "قسط جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
         TxType.JAM_GET -> "قبض جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
         TxType.INV_OUT -> "استثمار" + (if (t.note.isNotBlank()) ": " + t.note else "")
@@ -60,12 +60,9 @@ fun txTitle(l: Ledger, t: Tx): String {
 
 /** الشارة الصغيرة جانب الحركة (أمانة/دين/تحويل...). */
 fun txTag(t: Tx): String = when (t.type) {
-    TxType.ADJ -> "تسوية"
+    TxType.MOVE -> "تحويل"
     TxType.TRUST_IN -> "أمانة"
     TxType.TRUST_OUT -> if (t.kind == "borrow") "لازم يتردّ" else "أمانة"
-    TxType.DEBT_NEW, TxType.DEBT_PAY -> "دين"
-    TxType.JAM_PAY, TxType.JAM_GET -> "جمعية"
-    TxType.INV_OUT, TxType.INV_IN -> "استثمار"
     else -> ""
 }
 
