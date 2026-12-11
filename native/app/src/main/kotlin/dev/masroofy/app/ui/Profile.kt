@@ -138,11 +138,11 @@ import dev.masroofy.app.security.Biometric
         item { GroupCard(Ink.jamBg) {
             SettingsRow("أقسام الرئيسية", "زوّد أو اخفي قسم من الرئيسية", Icons.Filled.Apps, Ink.jam) { onOpen("sections") }
         } }
-        item { SectionTitle("أدوات مالية", Icons.Filled.Apps, Ink.jam) }
+        item { SectionTitle("أدوات إضافية", Icons.Filled.Apps, Ink.jam) }
         item { GroupCard(Ink.neutralBg) {
             SettingsRow("أدوات مالية", "الفواتير والأهداف والميزانيات والاستثمارات...", Icons.Filled.Apps, Ink.jam) { onOpen("tools") }
         } }
-        item { SectionTitle("شارك التطبيق", Icons.Filled.Share, Ink.income) }
+        item { SectionTitle("المشاركة", Icons.Filled.Share, Ink.income) }
         item { GroupCard(Ink.incomeBg) {
             SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
