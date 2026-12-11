@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.masroofy.app.ui.HomePreviewTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T12:26:34" hostname="runnervm5g69j" time="9.159">
+<testsuite name="dev.masroofy.app.ui.HomePreviewTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-11T13:17:54" hostname="runnervm5g69j" time="8.549">
   <properties/>
-  <testcase name="home" classname="dev.masroofy.app.ui.HomePreviewTest" time="9.159"/>
+  <testcase name="home" classname="dev.masroofy.app.ui.HomePreviewTest" time="8.549"/>
   <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/home.png 1080x2600
 PREVIEW_PIXELS 7020
 ]]></system-out>
