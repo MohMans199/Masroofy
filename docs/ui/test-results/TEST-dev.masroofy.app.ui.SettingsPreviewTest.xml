@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:10:34" hostname="runnervm5g69j" time="2.42">
+<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-11T01:23:18" hostname="runnervm5g69j" time="3.535">
   <properties/>
-  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.08"/>
-  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.34"/>
-  <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/tools.png 1080x1050
+  <testcase name="settingsGroup" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.627"/>
+  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.969"/>
+  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.938"/>
+  <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings-group.png 1080x4200
+PREVIEW_PIXELS settings-group 11340
+PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/tools.png 1080x1050
 PREVIEW_PIXELS tools 2862
-PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings.png 1080x6800
-PREVIEW_PIXELS settings 18360
+PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings.png 1080x900
+PREVIEW_PIXELS settings 2430
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
