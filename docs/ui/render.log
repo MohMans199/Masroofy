@@ -8,8 +8,8 @@
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues
 > Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
 > Task :app:processDebugGoogleServices
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
@@ -19,15 +19,15 @@
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebug
 > Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugResources
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:mergeDebugResources
+> Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
@@ -35,13 +35,10 @@
 
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/security/Biometric.kt:4:8 'class FingerprintManager : Any' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Extras.kt:75:28 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Extras.kt:73:28 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Held.kt:38:52 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Held.kt:100:52 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:297:50 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:345:83 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:69:84 'val Icons.Filled.Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Login.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:137:93 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:151:106 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/TxSheet.kt:128:196 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes MenuAnchorType and enabled parameters.
 
 > Task :app:compileDebugJavaWithJavac
@@ -52,9 +49,31 @@ w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/mas
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
-> Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796948207235.json
 
-BUILD SUCCESSFUL in 36s
+> Task :app:testDebugUnitTest
+
+SettingsPreviewTest > tools FAILED
+    java.security.KeyStoreException at KeyStore.java:877
+        Caused by: java.security.NoSuchAlgorithmException at GetInstance.java:159
+
+SettingsPreviewTest > settings FAILED
+    java.security.KeyStoreException at KeyStore.java:877
+        Caused by: java.security.NoSuchAlgorithmException at GetInstance.java:159
+
+3 tests completed, 2 failed
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796949690715.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Masroofy/Masroofy/native/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 23s
 33 actionable tasks: 31 executed, 2 up-to-date
-EXIT=0
+EXIT=1
