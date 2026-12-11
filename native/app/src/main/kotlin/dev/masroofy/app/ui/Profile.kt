@@ -44,7 +44,7 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
 }
 
 /** جوه «الإعدادات»: المزامنة والتحديث، النسخ الاحتياطي، الأمان، البيانات الشخصية، والعرض. */
-@Composable fun SettingsGroupScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit, onCloud: () -> Unit, previewEmail: String? = null) {
+@Composable fun SettingsGroupScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit, onCloud: () -> Unit, previewEmail: String? = null, previewOpen: String? = null) {
     val app = env.app; val act = env.act
     var tick by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf("") }
@@ -57,26 +57,27 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
     val hasPassword = providers.contains("password")
     val bio = remember(tick) { runCatching { app.pins.biometricEnabled }.getOrDefault(false) }
     val bioOk = Biometric.available(act)
+    val syncSentence = when {
+        !linked -> "بياناتك على الجهاز ده بس — سجّل دخول"
+        !app.reg.syncEnabled -> "المزامنة التلقائية مقفولة"
+        app.reg.lastOk > 0 -> "بتتزامن · آخر مرة " + agoAr(app.reg.lastOk)
+        else -> "بتتزامن · لسه ما اتزامنتش"
+    }
+    // الأقسام مقفولة في الأول: الشاشة تفتح قصيرة، والضغط على العنوان بيفتح صفوفه.
+    // previewOpen: بيتستخدم بس في صورة الشاشة (قسم مفتوح) — مش بيأثر على التطبيق.
+    var open by remember { mutableStateOf(if (previewOpen != null) setOf(previewOpen) else emptySet<String>()) }
+    fun toggle(k: String) { open = if (k in open) open - k else open + k }
     Page("الإعدادات", onBack) {
-        // التطبيق: التحديث حاجة مستقلة عن المزامنة، فله قسمه.
-        item { SectionTitle("التطبيق", Icons.Filled.SystemUpdate, Ink.tool) }
-        item { GroupCard(Ink.toolBg) {
+        item { SecHeader("التطبيق", Icons.Filled.SystemUpdate, Ink.tool, "app" in open, "الإصدار " + versionLabel()) { toggle("app") } }
+        if ("app" in open) item { GroupCard(Ink.toolBg) {
             SettingsRow("تحديث التطبيق", "الإصدار الحالي " + versionLabel(), Icons.Filled.SystemUpdate, Ink.tool) { onOpen("update") }
         } }
-        // المزامنة والنسخ: جملة واحدة بتقول الحالة، والمزامنة اليدوية جنبها كتحكم تانوي.
-        item { SectionTitle("المزامنة والنسخ الاحتياطي", Icons.Filled.Sync, Ink.transfer) }
-        item { GroupCard(Ink.transferBg) {
-            // سطر واحد: الحالة، وزمّن دلوقتي كتحكم تانوي، والسويتش — مش تلات عناصر متفرقة.
+        // المزامنة: الحالة ظاهرة على العنوان نفسه حتى وهو مقفول، والباقي جوه.
+        item { SecHeader("المزامنة والنسخ الاحتياطي", Icons.Filled.Sync, Ink.transfer, "sync" in open, syncSentence) { toggle("sync") } }
+        if ("sync" in open) item { GroupCard(Ink.transferBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        when {
-                            !linked -> "بياناتك على الجهاز ده بس — سجّل دخول"
-                            !app.reg.syncEnabled -> "المزامنة التلقائية مقفولة"
-                            app.reg.lastOk > 0 -> "بتتزامن · آخر مرة " + agoAr(app.reg.lastOk)
-                            else -> "بتتزامن · لسه ما اتزامنتش"
-                        },
-                        style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(syncSentence, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     if (linked && env.pending > 0) Text("${env.pending} تعديل مستني الرفع", style = MaterialTheme.typography.bodySmall)
                 }
                 IconButton({ if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud() }) {
@@ -92,8 +93,8 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.transfer) { onOpen("backup") }
         } }
-        item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
-        item { GroupCard(Ink.neutralBg) {
+        item { SecHeader("الأمان", Icons.Filled.Lock, Ink.expense, "sec" in open, if (bio) "فتح بالبصمة شغال" else null) { toggle("sec") } }
+        if ("sec" in open) item { GroupCard(Ink.neutralBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("فتح بالبصمة", style = MaterialTheme.typography.titleMedium)
@@ -121,8 +122,8 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
                 }
             }
         } }
-        item { SectionTitle("البيانات الشخصية", Icons.Filled.Storage, Ink.tool) }
-        item { GroupCard(Ink.toolBg) {
+        item { SecHeader("البيانات الشخصية", Icons.Filled.Storage, Ink.tool, "data" in open, null) { toggle("data") } }
+        if ("data" in open) item { GroupCard(Ink.toolBg) {
             SettingsRow("الملفات الشخصية", "أكتر من ملف بحسابات منفصلة", Icons.Filled.Person, Ink.tool) { onOpen("profiles") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("بنود الدخل والمصروف", "زوّد أو اخفي بند", Icons.Filled.Category, Ink.tool) { onOpen("cats") }
@@ -131,8 +132,8 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("سجل العمليات والمحذوفات", "شوف أي حركة وترجّعها", Icons.Filled.History, Ink.tool) { onOpen("audit") }
         } }
-        item { SectionTitle("العرض والرئيسية", Icons.Filled.Visibility, Ink.jam) }
-        item { GroupCard(Ink.jamBg) {
+        item { SecHeader("العرض والرئيسية", Icons.Filled.Visibility, Ink.jam, "view" in open, if (simple) "وضع بسيط شغال" else null) { toggle("view") } }
+        if ("view" in open) item { GroupCard(Ink.jamBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("وضع بسيط", style = MaterialTheme.typography.titleLarge)
@@ -146,6 +147,19 @@ private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-
             SettingsRow("أدوات مالية", "الأقسام اللي مش على الرئيسية: فواتير، أهداف، ميزانيات...", Icons.Filled.Apps, Ink.jam) { onOpen("tools") }
         } }
         if (msg.isNotEmpty()) item { Text(msg, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+/** عنوان قسم بيتفتح ويتقفل: العنوان ظاهر دايمًا، والصفوف جواه. */
+@Composable private fun SecHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, expanded: Boolean, subtitle: String?, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onToggle() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.width(4.dp).height(20.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = color)
+            if (!expanded && !subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "اقفل" else "افتح", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
