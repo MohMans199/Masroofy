@@ -15,7 +15,8 @@ fun main() {
     val withExtra = LinkedHashMap(a).also { it["restoredFrom"] = "x"; it["kind"] = "borrow" }
     val patched = TxJson.patch(withExtra, t.copy(note = "جديد"), 9000L)
     chk("J6 patch بيحافظ على الحقول التانية وبيشيل المتشالة", patched["restoredFrom"] == "x" && !patched.containsKey("kind") && patched["note"] == "جديد" && patched["u"] == 9000L)
-    chk("J7 نوع مجهول = null (مش بيتحسب غلط)", TxJson.fromJ(mapOf("id" to "x", "t" to "zzz", "amt" to 1)) == null)
+    // النوع المجهول بيتحفظ باسم «حركة أخرى» بدل ما يختفي، وبإشارة صفر فمش بيأثر على أي رصيد
+    chk("J7 نوع مجهول = UNKNOWN مش null", TxJson.fromJ(mapOf("id" to "x", "t" to "zzz", "amt" to 1))?.let { it.type == TxType.UNKNOWN && it.sign == 0 } == true)
     // أي حركة بنكتبها لازم الموقع يقراها: نفس CloudMapper
     val im = CloudMapper.parse(mapOf("state" to mapOf("accounts" to emptyList<Any?>()), "m-2026-05" to mapOf("txs" to listOf(a))))
     chk("J8 الموقع/CloudMapper يقرا اللي كتبناه", im.txs.size == 1 && im.txs[0].amt == 100.0 && im.txs[0].u == 5000L)
