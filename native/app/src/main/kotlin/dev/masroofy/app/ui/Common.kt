@@ -74,6 +74,41 @@ fun txTag(t: Tx): String = when (t.type) {
     else -> ""
 }
 
+/** صفحة كاملة بعنوان وزر رجوع وقايمة قابلة للتمرير. */
+@Composable fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onBack) { Text("‹ رجوع") }; Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f)) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+@Composable fun Kv(label: String, value: String, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, style = MaterialTheme.typography.bodyMedium); Text(value, style = MaterialTheme.typography.titleMedium, color = color) } }
+@Composable fun Tile(title: String, sub: String = "", trailing: String = "", onClick: (() -> Unit)? = null) {
+    val c = accentFor(title)
+    Card(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
+        Row(Modifier.padding(start = 12.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(width = 4.dp, height = 30.dp).background(c, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
+            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (trailing.isNotEmpty()) Text(trailing, style = MaterialTheme.typography.titleMedium, color = c) } } }
+
+/** لون ثابت لكل عنوان: نفس الكارت بيفضل بنفس اللون في كل مرة، فالعين بتعرف المكان بسرعة. */
+@Composable fun accentFor(key: String): androidx.compose.ui.graphics.Color {
+    val palette = listOf(Ink.debt, Ink.trust, Ink.jam, Ink.goal, Ink.invest, Ink.bill, Ink.zakat, Ink.tool, Ink.income, Ink.transfer, Ink.warn, Ink.info, Ink.expense)
+    var h = 0
+    for (ch in key) h = h * 31 + ch.code
+    return palette[Math.floorMod(h, palette.size)]
+}
+@Composable fun Big(text: String, onClick: () -> Unit, tonal: Boolean = false, enabled: Boolean = true) {
+    if (tonal) FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } else Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } }
+@Composable fun Note(text: String) { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+@Composable fun Prog(frac: Double) { LinearProgressIndicator(progress = { frac.toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp)) }
+@Composable fun Seg(options: List<Pair<String, String>>, sel: String, onSel: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { (k, n) -> FilterChip(sel == k, { onSel(k) }, label = { Text(n) }) } } }
+fun pctOf(a: Double, b: Double) = if (b > 0) a / b else 0.0
+fun txLine(t: J): String { val k = mapOf("in" to "دخل", "out" to "مصروف", "move" to "تحويل", "tin" to "أمانة", "tout" to "أمانة", "dnew" to "دين", "dpay" to "دين", "jpay" to "جمعية", "jget" to "جمعية", "iout" to "استثمار", "iin" to "استثمار", "adj" to "تسوية")[str(t["t"])] ?: str(t["t"])
+    return k + " · " + fmt(num(t["amt"])) + (if (str(t["cat"]).isNotEmpty()) " · " + str(t["cat"]) else "") + (if (str(t["note"]).isNotEmpty()) " · " + str(t["note"]) else "") + " · " + str(t["ts"]).take(16).replace('T', ' ') }
+
 private val AR_MONTHS = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
 
 /** وقت الحركة بالعربي: النهارده/امبارح + الساعة، أو التاريخ لو أقدم. */
