@@ -57,7 +57,8 @@ import dev.masroofy.app.security.Biometric
     val bio = remember(tick) { runCatching { app.pins.biometricEnabled }.getOrDefault(false) }
     val bioOk = Biometric.available(act)
     Page("الإعدادات", onBack) {
-        item { SectionTitle("المزامنة والتحديث", Icons.Filled.Sync, Ink.transfer) }
+        // المزامنة والنسخ والتحديث: مكان واحد. الأساسي ظاهر (المزامنة)، والباقي جوه «التحديث والنسخ».
+        item { SectionTitle("المزامنة والنسخ الاحتياطي", Icons.Filled.Sync, Ink.transfer) }
         item { GroupCard(Ink.transferBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -80,11 +81,7 @@ import dev.masroofy.app.security.Biometric
                 if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud()
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, Ink.transfer) { onOpen("update") }
-        } }
-        item { SectionTitle("النسخ الاحتياطي", Icons.Filled.Backup, Ink.tool) }
-        item { GroupCard(Ink.toolBg) {
-            SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.tool) { onOpen("backup") }
+            SettingsRow("التحديث والنسخ الاحتياطي", "تحديث التطبيق، نسخة احتياطية أو استيراد", Icons.Filled.Backup, Ink.transfer) { onOpen("syncopts") }
         } }
         item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
         item { GroupCard(Ink.expenseBg) {
@@ -142,6 +139,18 @@ import dev.masroofy.app.security.Biometric
             SettingsRow("أدوات مالية", "الأقسام اللي مش على الرئيسية: فواتير، أهداف، ميزانيات...", Icons.Filled.Apps, Ink.jam) { onOpen("tools") }
         } }
         if (msg.isNotEmpty()) item { Text(msg, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+/** تفاصيل المزامنة: تحديث التطبيق والنسخ الاحتياطي في مكان واحد، تحت الصف اللي فوق. */
+@Composable fun SyncOptionsScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    Page("التحديث والنسخ الاحتياطي", onBack) {
+        item { GroupCard(Ink.transferBg) {
+            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, Ink.transfer) { onOpen("update") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.transfer) { onOpen("backup") }
+        } }
+        item { Note("المزامنة بتشتغل لوحدها في الخلفية لما يكون فيه نت. النسخة الاحتياطية بتتحفظ بملف تقدر تحتفظ بيه أو ترفعه على درايف.") }
     }
 }
 

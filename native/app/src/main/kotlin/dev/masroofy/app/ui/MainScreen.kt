@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.masroofy.app.MasroofyApp
@@ -90,6 +91,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "backup" -> BackupScreen(env, back, onRestoreFile = { restoreJson = it; showCloud = true }, onCloud = { showCloud = true })
                 sc == "update" -> UpdateScreen(env, back); sc == "security" -> SecurityScreen(env, back); sc == "salary" -> SalaryScreen(env, back)
                 sc == "settings" -> SettingsGroupScreen(env, back, onOpen = { screen = it }, onCloud = { showCloud = true })
+                sc == "syncopts" -> SyncOptionsScreen(env, back, onOpen = { screen = it })
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
@@ -245,23 +247,38 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
         }
     }
 
-@Composable private fun OpsTab(l: Ledger, onOpen: (Tx) -> Unit, onDelete: (String) -> Unit) {
+@Composable internal fun OpsTab(l: Ledger, onOpen: (Tx) -> Unit, onDelete: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { OutlinedTextField(q, { q = it }, label = { Text("بحث في العمليات") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-        items(l.txs.sortedByDescending { it.ts }.filter { q.isBlank() || (it.note + it.cat).contains(q, true) }, key = { it.id }) { TxRow(l, it, onDelete, onOpen) }
+        items(l.txs.sortedByDescending { it.ts }.filter { q.isBlank() || (it.note + it.cat + txTitle(l, it)).contains(q, true) }, key = { it.id }) { TxRow(l, it, onDelete, onOpen) }
     }
 }
 
 @Composable private fun TxRow(l: Ledger, t: Tx, onDelete: ((String) -> Unit)?, onOpen: ((Tx) -> Unit)? = null) {
-    val a = l.accounts.firstOrNull { it.id == t.acc }; val b = l.accounts.firstOrNull { it.id == t.to }
-    val title = when (t.type) { TxType.MOVE -> "تحويل ${a?.name ?: "—"} ← ${b?.name ?: "—"}"; TxType.ADJ -> "تسوية رصيد"; else -> t.cat.ifBlank { t.type.key } }
-    val tint = when (t.type) { TxType.IN -> Ink.income; TxType.OUT -> Ink.expense; TxType.MOVE -> Ink.transfer; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+    val a = l.accounts.firstOrNull { it.id == t.acc }
+    val title = txTitle(l, t)
+    val tag = txTag(t)
+    val tint = when (t.type) {
+        TxType.IN, TxType.TRUST_IN -> Ink.income
+        TxType.OUT, TxType.TRUST_OUT -> Ink.expense
+        TxType.MOVE -> Ink.transfer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val accName = a?.name ?: if (t.acc.isEmpty()) "معايا (مش في حساب)" else "حساب محذوف"
+    val sub = (listOf(accName) + listOfNotNull(t.note.trim().takeIf { it.isNotEmpty() && it != title }) + listOf(t.ts.replace('T', ' '))).joinToString(" · ")
     Card(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable { onOpen(t) } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 4.dp, height = 34.dp).background(tint, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(t.ts.replace('T', ' ') + (a?.let { " • " + it.name } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (tag.isNotEmpty()) Text(tag, style = MaterialTheme.typography.labelSmall, color = tint,
+                        modifier = Modifier.background(tint.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text((if (t.type == TxType.MOVE) "" else if (t.sign > 0) "+" else "−") + fmt(t.amt), style = MaterialTheme.typography.titleMedium, color = tint)
             if (onDelete != null) IconButton({ onDelete(t.id) }) { Icon(Icons.Filled.Delete, "حذف") }
         }

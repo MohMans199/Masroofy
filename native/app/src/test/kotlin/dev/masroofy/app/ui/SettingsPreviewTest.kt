@@ -100,4 +100,24 @@ class SettingsPreviewTest {
         val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
         shot(act, "tools", 1050) { ToolsHubScreen(envFor(act, app), {}, {}) }
     }
+
+    @Test fun ops() {
+        val app = ApplicationProvider.getApplicationContext<MasroofyApp>()
+        val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
+        val l = Ledger(
+            listOf(
+                Account("a1", "المحفظة", AccountType.WALLET, 1250.0),
+                Account("a2", "سيولة", AccountType.CASH, 300.0)
+            ),
+            listOf(
+                dev.masroofy.core.Tx("t1", dev.masroofy.core.TxType.TRUST_IN, "2026-12-11T13:23", acc = "a1", amt = 35.0, ref = "tr1", egp = 35.0),
+                dev.masroofy.core.Tx("t2", dev.masroofy.core.TxType.OUT, "2026-12-11T02:18", acc = "a1", amt = 10.0, cat = "صدقة", egp = 10.0),
+                dev.masroofy.core.Tx("t3", dev.masroofy.core.TxType.MOVE, "2026-12-11T02:17", acc = "a2", to = "a1", amt = 300.0),
+                dev.masroofy.core.Tx("t4", dev.masroofy.core.TxType.OUT, "2026-12-10T12:01", acc = "a1", amt = 10.0, egp = 10.0),
+                dev.masroofy.core.Tx("t5", dev.masroofy.core.TxType.TRUST_OUT, "2026-12-10T22:31", acc = "a1", amt = 200.0, ref = "tr1", kind = "spend", egp = 200.0)
+            ),
+            trusts = listOf(dev.masroofy.core.Trust("tr1", "أولاد"))
+        )
+        shot(act, "ops", 1300) { OpsTab(l, {}, {}) }
+    }
 }

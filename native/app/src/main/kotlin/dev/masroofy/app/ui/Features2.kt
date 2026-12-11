@@ -248,7 +248,7 @@ import java.time.LocalDate
         item { Big("تصدير كشف الحساب (CSV)", { csv.launch(a.name + ".csv") }, tonal = true) }
         item { Text("كشف الحساب", style = MaterialTheme.typography.titleMedium) }
         if (rows.isEmpty()) item { Note("مفيش حركات على الحساب ده.") }
-        items(rows, key = { it.tx.id }) { r -> Tile((r.tx.cat.ifBlank { r.tx.type.key }) + if (r.tx.note.isNotBlank()) " · " + r.tx.note else "", r.tx.ts.replace('T', ' '), (if (r.delta >= 0) "+" else "−") + fmt(kotlin.math.abs(r.delta)) + "\nالرصيد ${fmt(r.balanceAfter)}") }
+        items(rows, key = { it.tx.id }) { r -> Tile(txTitle(env.ledger, r.tx), r.tx.ts.replace('T', ' '), (if (r.delta >= 0) "+" else "−") + fmt(kotlin.math.abs(r.delta)) + "\nالرصيد ${fmt(r.balanceAfter)}") }
     }
     if (edit) FormDialog("تعديل الحساب", listOf(F("name", "الاسم"), F("arch", "الحالة", "select", listOf("0" to "ظاهر", "1" to "مؤرشف")), F("pin", "تثبيت في الأول", "select", listOf("0" to "لا", "1" to "أيوه"))),
         mapOf("name" to a.name, "arch" to (if (a.archived) "1" else "0"), "pin" to (if (a.pinned) "1" else "0")), validate = { if ((it["name"] ?: "").isBlank()) "اكتب الاسم" else null }, onDismiss = { edit = false }) { v ->

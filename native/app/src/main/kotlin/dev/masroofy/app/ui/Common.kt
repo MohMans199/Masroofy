@@ -33,6 +33,43 @@ class Env(val act: FragmentActivity, val app: MasroofyApp, val repo: Repository,
     fun trustStats(t: J) = ledger.trustStats(Trust(t["id"].toString(), t["name"]?.toString() ?: ""))
 }
 
+/** عنوان الحركة بالعربي: نوعها في كلمات، وإيه اللي اتصرف فيه أو جت منين. عمره ما بيرجّع مفتاح خام ولا فاضي. */
+fun txTitle(l: Ledger, t: Tx): String {
+    val accName = { id: String -> l.accounts.firstOrNull { it.id == id }?.name ?: "—" }
+    val trustName = { id: String -> l.trusts.firstOrNull { it.id == id }?.name ?: "—" }
+    val debt = l.debts.firstOrNull { it.id == t.ref }
+    return when (t.type) {
+        TxType.MOVE -> "تحويل من ${accName(t.acc)} إلى ${accName(t.to)}"
+        TxType.ADJ -> "تسوية رصيد" + (if (t.reason.isNotBlank()) ": " + t.reason else "")
+        TxType.TRUST_IN -> (if (t.kind == "refill") "رجّعت للأمانة: " else "استلام أمانة: ") + trustName(t.ref)
+        TxType.TRUST_OUT -> when (t.kind) {
+            "return" -> "تسليم أمانة: " + trustName(t.ref)
+            "borrow" -> "سحبت من أمانة لنفسي: " + trustName(t.ref)
+            else -> "صرف من أمانة: " + trustName(t.ref)
+        }
+        TxType.DEBT_NEW -> (if (debt?.dir == DebtDir.FOR_ME) "سلّفت " else "استلفت من ") + (debt?.who ?: t.note.ifBlank { "—" })
+        TxType.DEBT_PAY -> (if (debt?.dir == DebtDir.FOR_ME) "تحصيل من " else "سداد لـ ") + (debt?.who ?: t.note.ifBlank { "—" })
+        TxType.JAM_PAY -> "قسط جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
+        TxType.JAM_GET -> "قبض جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
+        TxType.INV_OUT -> "استثمار" + (if (t.note.isNotBlank()) ": " + t.note else "")
+        TxType.INV_IN -> "بيع استثمار" + (if (t.note.isNotBlank()) ": " + t.note else "")
+        TxType.IN, TxType.OUT -> t.cat.ifBlank { t.note }.ifBlank { if (t.type == TxType.IN) "دخل" else "صرف" }
+        else -> t.cat.ifBlank { t.note }.ifBlank { "حركة" }
+    }
+}
+
+/** الشارة الصغيرة جانب الحركة (أمانة/دين/تحويل...). */
+fun txTag(t: Tx): String = when (t.type) {
+    TxType.MOVE -> "تحويل"
+    TxType.ADJ -> "تسوية"
+    TxType.TRUST_IN -> "أمانة"
+    TxType.TRUST_OUT -> if (t.kind == "borrow") "لازم يتردّ" else "أمانة"
+    TxType.DEBT_NEW, TxType.DEBT_PAY -> "دين"
+    TxType.JAM_PAY, TxType.JAM_GET -> "جمعية"
+    TxType.INV_OUT, TxType.INV_IN -> "استثمار"
+    else -> ""
+}
+
 fun tsOf(date: String): String = if (isDate(date)) date + "T" + java.time.LocalTime.now().withSecond(0).withNano(0).toString().take(5) else java.time.LocalDateTime.now().withSecond(0).withNano(0).toString()
 fun str(x: Any?) = x?.toString() ?: ""
 fun num(x: Any?) = WebSync.num(x)
