@@ -31,9 +31,11 @@ import dev.masroofy.app.security.Biometric
     val linked = if (user == null && previewEmail != null) true else env.app.isLinked && user != null
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { GroupCard(Ink.neutralBg) {
-            SettingsRow("الإعدادات", "المزامنة والتحديث، النسخ الاحتياطي، الأمان، البيانات الشخصية، العرض", Icons.Filled.Settings, Ink.transfer) { onOpen("settings") }
+            SettingsRow("الإعدادات", "الأمان، النسخ الاحتياطي، البيانات، العرض", Icons.Filled.Settings, Ink.transfer) { onOpen("settings") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("المشاركة", "شارك التطبيق وادعُ صديق", Icons.Filled.Share, Ink.income) { onOpen("share") }
+            SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("الحساب", if (linked) (email ?: "") + " · بياناتك بتتزامن" else "مش مسجّل دخول — اضغط للدخول", Icons.Filled.Person, MaterialTheme.colorScheme.onSurfaceVariant) { onCloud() }
         } }
@@ -45,7 +47,6 @@ import dev.masroofy.app.security.Biometric
     val app = env.app; val act = env.act
     var tick by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf("") }
-    var showData by remember { mutableStateOf(false) }
     var showPw by remember { mutableStateOf(false) }
     var pwEmail by remember { mutableStateOf("") }
     val simple = remember(tick) { env.settings["simple_mode"] == "1" }
@@ -120,7 +121,9 @@ import dev.masroofy.app.security.Biometric
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("بنود الدخل والمصروف", "زوّد أو اخفي بند", Icons.Filled.Category, Ink.tool) { onOpen("cats") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("التسويات والسجل", "جرد الحسابات وترجيع أي حركة اتحذفت", Icons.Filled.History, Ink.tool) { showData = true }
+            SettingsRow("جرد الحسابات", "يطابق رصيدك مع اللي في إيدك", Icons.Filled.History, Ink.tool) { onOpen("recon") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow("سجل العمليات والمحذوفات", "شوف أي حركة وترجّعها", Icons.Filled.History, Ink.tool) { onOpen("audit") }
         } }
         item { SectionTitle("العرض", Icons.Filled.Visibility, Ink.tool) }
         item { GroupCard(Ink.toolBg) {
@@ -131,30 +134,14 @@ import dev.masroofy.app.security.Biometric
                 }
                 Switch(simple, { v -> env.run { env.repo.putSetting("simple_mode", if (v) "1" else "0") }; tick++ })
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        } }
+        item { SectionTitle("الرئيسية والأدوات", Icons.Filled.Apps, Ink.jam) }
+        item { GroupCard(Ink.jamBg) {
             SettingsRow("أقسام الرئيسية", "زوّد أو اخفي قسم من الرئيسية", Icons.Filled.Apps, Ink.jam) { onOpen("sections") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("أدوات مالية", "الأقسام اللي مش على الرئيسية: فواتير، أهداف، ميزانيات...", Icons.Filled.Apps, Ink.jam) { onOpen("tools") }
         } }
         if (msg.isNotEmpty()) item { Text(msg, color = MaterialTheme.colorScheme.error) }
-    }
-    if (showData) AlertDialog(onDismissRequest = { showData = false }, title = { Text("التسويات والسجل") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button({ showData = false; onOpen("recon") }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text("جرد الحسابات", style = MaterialTheme.typography.titleMedium) }
-            Button({ showData = false; onOpen("audit") }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text("سجل العمليات والمحذوفات", style = MaterialTheme.typography.titleMedium) }
-        } },
-        confirmButton = { TextButton({ showData = false }) { Text("إغلاق") } })
-}
-
-/** المشاركة: شارك التطبيق وادعُ صديق. */
-@Composable fun ShareScreen(env: Env, onBack: () -> Unit) {
-    val act = env.act
-    Page("المشاركة", onBack) {
-        item { GroupCard(Ink.incomeBg) {
-            SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
-        } }
     }
 }
 
