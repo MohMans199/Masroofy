@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.masroofy.app.BuildConfig
 import dev.masroofy.app.cloud.Cloud
@@ -43,12 +44,12 @@ import dev.masroofy.app.security.Biometric
         item {
             Card(Modifier.fillMaxWidth().clickable { onCloud() }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                        Text((email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
+                    Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                        Text((email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium)
-                        Text(if (linked) "بياناتك بتتزامن مع الموقع" else "بياناتك على الجهاز ده بس — اضغط للدخول", style = MaterialTheme.typography.bodySmall)
+                        Text(email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (linked) "بياناتك بتتزامن مع الموقع" else "بياناتك على الجهاز ده بس — اضغط للدخول", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

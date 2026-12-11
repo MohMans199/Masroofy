@@ -86,12 +86,12 @@ class SettingsPreviewTest {
     @Test fun settings() {
         val app = ApplicationProvider.getApplicationContext<MasroofyApp>()
         val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
-        shot(act, "settings", 4400) { SettingsTab(envFor(act, app), {}, {}, {}, previewEmail = "mohamed.mansour@gmail.com") }
+        shot(act, "settings", 6800) { SettingsTab(envFor(act, app), {}, {}, {}, previewEmail = "mohamed.mansour@gmail.com") }
     }
 
     @Test fun tools() {
         val app = ApplicationProvider.getApplicationContext<MasroofyApp>()
         val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
-        shot(act, "tools", 1900) { ToolsHubScreen(envFor(act, app), {}, {}) }
+        shot(act, "tools", 1050) { ToolsHubScreen(envFor(act, app), {}, {}) }
     }
 }
