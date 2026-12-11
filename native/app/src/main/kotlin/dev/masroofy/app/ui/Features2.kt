@@ -60,13 +60,14 @@ import java.time.LocalDate
 }
 
 // ============================ التنبيهات والتقويم ============================
-@Composable fun AlertsScreen(env: Env, onBack: () -> Unit) {
+@Composable fun AlertsScreen(env: Env, onBack: () -> Unit, onCalendar: () -> Unit = {}) {
     val today = LocalDate.now(); val goals by env.repo.goalItems.collectAsStateWithLifecycle(initialValue = emptyList()); val trusts by env.repo.trustItems.collectAsStateWithLifecycle(initialValue = emptyList())
     val jams by env.repo.jamItems.collectAsStateWithLifecycle(initialValue = emptyList()); val bills by env.repo.billItems.collectAsStateWithLifecycle(initialValue = emptyList()); val debts by env.repo.debtItems.collectAsStateWithLifecycle(initialValue = emptyList())
     val up = Items.upcoming(7, jams, debts, bills, env.txs, today) { env.debtLeft(it) }
     val last = LocalBackup.list(env.act).firstOrNull()?.lastModified()?.let { ((System.currentTimeMillis() - it) / 86_400_000L).toInt() }
     val al = Advisor.alerts(env.ledger, up, goals, trusts, env.budgets, today, env.pending, last)
     Page("التنبيهات", onBack) {
+        item { Big("التقويم الشهري", onCalendar, tonal = true) }
         if (al.isEmpty()) item { Note("مفيش تنبيهات دلوقتي. كل حاجة ماشية تمام.") }
         itemsIndexed(al) { _, a -> Tile(a.text, if (a.level == "bad") "عاجل" else if (a.level == "warn") "قريب" else "") }
         item { Note("هنا بتتجمّع المواعيد القريبة، وحدود الميزانيات (70% و90% و100%)، والأمانات اللي لازم تتردّ. وكمان بتوصلك إشعارات على الموبايل (من إعدادات التذكيرات).") }
@@ -87,7 +88,7 @@ import java.time.LocalDate
 }
 
 // ============================ الزكاة ============================
-@Composable fun ZakatScreen(env: Env, onBack: () -> Unit) {
+@Composable fun ZakatScreen(env: Env, onBack: () -> Unit, onPrices: () -> Unit = {}) {
     val l = env.ledger; val invs by env.repo.invItems.collectAsStateWithLifecycle(initialValue = emptyList())
     val g24 = l.priceBook.unitRate("g", 24)
     fun by(t: AccountType) = l.accounts.filter { it.type == t }.sumOf { l.valueEgp(it) }
@@ -95,6 +96,7 @@ import java.time.LocalDate
         "فلوس ليا عند الناس" to l.owedToMe(), "اللي دفعته في الجمعيات" to maxOf(0.0, l.jamsNet), "أصول أخرى" to by(AccountType.OTHER))
     val z = Items.zakat(rows.sumOf { it.second }, l.iOwe(), g24)
     Page("حاسبة الزكاة", onBack) {
+        item { Big("تعديل أسعار الذهب والدولار", onPrices, tonal = true) }
         if (g24 <= 0) item { Note("حدّد سعر الذهب الأول من صفحة الأسعار علشان يتحسب النصاب.") }
         item { Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { rows.forEach { Kv(it.first, money(it.second)) }; Kv("ناقص: ديون عليك", "-" + money(z.debt)); Kv("الصافي", money(z.net)) } } }
         item { Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

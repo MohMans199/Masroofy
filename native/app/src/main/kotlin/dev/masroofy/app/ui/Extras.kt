@@ -3,6 +3,7 @@ package dev.masroofy.app.ui
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -53,11 +54,8 @@ val HOME_SECTIONS = listOf(
     HomeSectionDef("budgets", "الميزانيات", "حد شهري لكل بند", false),
     HomeSectionDef("invs", "الاستثمارات", "أسهم وذهب وودائع", false),
     HomeSectionDef("salary", "الراتب", "راتبك وموعد قبضه", false),
-    HomeSectionDef("calendar", "التقويم", "مواعيد الفواتير والدفعات", false),
-    HomeSectionDef("alerts", "التنبيهات", "نبهني قبل ما الحاجة تحصل", false),
-    HomeSectionDef("zakat", "الزكاة", "حساب الزكاة", false),
-    HomeSectionDef("prices", "الأسعار", "أسعار الذهب والدولار", false),
-    HomeSectionDef("assistant", "المساعد", "اسأل عن فلوسك", false)
+    HomeSectionDef("alerts", "التنبيهات", "المواعيد القريبة والتنبيهات", false),
+    HomeSectionDef("zakat", "الزكاة", "حساب الزكاة", false)
 )
 
 /** القسم ظاهر في الرئيسية ولا لأ. الأساسي ظاهر إلا لو المستخدم قفله. */
@@ -106,6 +104,21 @@ fun sectionOn(settings: Map<String, String>, key: String): Boolean {
     "alerts" -> Ink.warnBg
     "zakat" -> Ink.zakatBg
     else -> Ink.neutralBg
+}
+
+/** كل الأدوات اللي مش ظاهرة في الرئيسية، في مكان واحد من غير تكرار. */
+@Composable fun ToolsHubScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val tools = HOME_SECTIONS.filter { !sectionOn(env.settings, it.key) }
+    Page("أدوات مالية", onBack) {
+        item { Note("اللي بتستخدمه كل يوم حطه في الرئيسية من الإعدادات ← أقسام الرئيسية، والباقي بيفضل هنا.") }
+        if (tools.isEmpty()) item { Note("كل الأدوات ظاهرة في الرئيسية.") }
+        items(tools.chunked(3).toList()) { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t -> QuickTile(t.title, sectionIcon(t.key), sectionColor(t.key), { onOpen(t.key) }, Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 /** الإعدادات ← أقسام الرئيسية: يفعّل أو يقفل أي قسم. المقفول بيفضل موجود في المزيد. */

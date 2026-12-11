@@ -22,7 +22,7 @@ import dev.masroofy.app.MasroofyApp
 import dev.masroofy.core.*
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: String) { HOME("الرئيسية"), OPS("العمليات"), REPORTS("التقارير"), MORE("المزيد") }
+private enum class Tab(val label: String) { HOME("الرئيسية"), OPS("العمليات"), REPORTS("التقارير"), SETTINGS("الإعدادات") }
 
 data class SheetRequest(val kind: TxKind, val accId: String = "")
 enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), TRANSFER("تحويل") }
@@ -67,7 +67,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
         bottomBar = { if (screen == null) NavigationBar {
             Tab.values().forEach { t ->
                 NavigationBarItem(selected = tab == t, onClick = { tab = t }, label = { Text(t.label) }, icon = {
-                    Icon(when (t) { Tab.HOME -> Icons.Filled.Home; Tab.OPS -> Icons.Filled.SwapVert; Tab.REPORTS -> Icons.Filled.BarChart; Tab.MORE -> Icons.Filled.Menu }, null)
+                    Icon(when (t) { Tab.HOME -> Icons.Filled.Home; Tab.OPS -> Icons.Filled.SwapVert; Tab.REPORTS -> Icons.Filled.BarChart; Tab.SETTINGS -> Icons.Filled.Settings }, null)
                 })
             } } },
         floatingActionButton = { if (screen == null) FloatingActionButton(onClick = { if (ledger.accounts.none { !it.archived }) { addAcc = true; tab = Tab.HOME } else sheet = SheetRequest(TxKind.EXPENSE) },
@@ -80,13 +80,11 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "bills" -> BillsScreen(env, back); sc == "goals" -> GoalsScreen(env, back)
                 sc == "invs" -> InvestScreen(env, back) { screen = "prices" }; sc == "prices" -> PricesScreen(env, back)
                 sc == "budgets" -> BudgetsScreen(env, back); sc == "cats" -> CategoriesScreen(env, back)
-                sc == "alerts" -> AlertsScreen(env, back); sc == "calendar" -> CalendarScreen(env, back)
-                sc == "insights" -> InsightsScreen(env, back)
-                sc == "profile" -> ProfileScreen(env, back, onOpen = { screen = it }, onCloud = { showCloud = true },
-                    onSignedOut = { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME })
-                sc == "held" -> HeldScreen(env, back); sc == "sections" -> SectionsScreen(env, back)
+                sc == "alerts" -> AlertsScreen(env, back) { screen = "calendar" }; sc == "calendar" -> CalendarScreen(env, back)
+                sc == "insights" -> InsightsScreen(env, back) { screen = "assistant" }
+                sc == "held" -> HeldScreen(env, back); sc == "sections" -> SectionsScreen(env, back); sc == "tools" -> ToolsHubScreen(env, back) { screen = it }
                 sc == "assets" -> AssetsHubScreen(env, back) { screen = it }
-                sc == "zakat" -> ZakatScreen(env, back); sc == "assistant" -> AssistantScreen(env, back)
+                sc == "zakat" -> ZakatScreen(env, back) { screen = "prices" }; sc == "assistant" -> AssistantScreen(env, back)
                 sc == "recon" -> ReconScreen(env, back); sc == "audit" -> AuditScreen(env, back)
                 sc == "profiles" -> ProfilesScreen(env, back) { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME }
                 sc == "backup" -> BackupScreen(env, back, onRestoreFile = { restoreJson = it; showCloud = true }, onCloud = { showCloud = true })
@@ -105,7 +103,8 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                         else if (t != null && t.type == TxType.IN) "اتحذفت واتخصم ${fmt(t.egp)} ج.م من حسابك." else "اتحذفت. تقدر تسترجعها من سجل العمليات والمحذوفات.")
                     } })
                 Tab.REPORTS -> ReportsTab(ledger)
-                Tab.MORE -> MoreTab(act, app, onCloud = { showCloud = true }, onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true }, onOpen = { screen = it }, settings = settings)
+                Tab.SETTINGS -> SettingsTab(env, onOpen = { screen = it }, onCloud = { showCloud = true },
+                    onSignedOut = { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME })
             }
         }
     }
@@ -281,98 +280,4 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
             OutlinedTextField(o, { o = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("الرصيد الافتتاحي (مرة واحدة فقط)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
     }, confirmButton = { TextButton({ onSave(n, t, o.toDoubleOrNull() ?: 0.0, if (t == AccountType.FX) unit else t.unit, karat) }, enabled = n.isNotBlank()) { Text("حفظ") } }, dismissButton = { TextButton(onDismiss) { Text("إلغاء") } })
-}
-
-private data class Tool(val key: String, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: androidx.compose.ui.graphics.Color)
-
-@Composable private fun MoreTab(act: androidx.fragment.app.FragmentActivity, app: MasroofyApp, onCloud: () -> Unit, onSync: () -> Unit, onOpen: (String) -> Unit, settings: Map<String, String> = emptyMap()) {
-    var q by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf(app.pins.biometricEnabled) }
-    val user = remember { dev.masroofy.app.cloud.Cloud.user(act) }
-    val all = listOf(
-        Tool("assets", "الأمانات والديون", Icons.Filled.Handshake, Ink.debt),
-        Tool("insights", "التحليل", Icons.Filled.Lightbulb, Ink.info),
-        Tool("bills", "الفواتير", Icons.Filled.Receipt, Ink.bill),
-        Tool("goals", "الأهداف", Icons.Filled.Flag, Ink.goal),
-        Tool("invs", "الاستثمارات", Icons.Filled.TrendingUp, Ink.invest),
-        Tool("prices", "الأسعار", Icons.Filled.Paid, Ink.zakat),
-        Tool("salary", "الراتب", Icons.Filled.Payments, Ink.tool),
-        Tool("budgets", "الميزانيات", Icons.Filled.PieChart, Ink.income),
-        Tool("calendar", "التقويم", Icons.Filled.CalendarMonth, Ink.transfer),
-        Tool("alerts", "التنبيهات", Icons.Filled.Notifications, Ink.warn),
-        Tool("zakat", "الزكاة", Icons.Filled.VolunteerActivism, Ink.zakat),
-        Tool("assistant", "المساعد", Icons.Filled.SmartToy, Ink.info)
-    )
-    // اللي ظاهر في الرئيسية مش بيتكرر هنا: قسم واحد، مكان واحد.
-    val tools = all.filter { !sectionOn(settings, it.key) }.filter { q.isBlank() || it.name.contains(q) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Card(Modifier.fillMaxWidth().clickable { onOpen("profile") }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                        Text((user?.email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(user?.email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium)
-                        Text(if (app.isLinked) "الإعدادات والأمان والمزامنة" else "بياناتك على الجهاز — اضغط للدخول", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Icon(Icons.Filled.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item { OutlinedTextField(q, { q = it }, label = { Text("ابحث في الإعدادات") }, singleLine = true, leadingIcon = { Icon(Icons.Filled.Search, null) }, modifier = Modifier.fillMaxWidth()) }
-        if (q.isBlank()) {
-            item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
-            item { GroupCard(Ink.expenseBg) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("فتح بالبصمة", style = MaterialTheme.typography.titleMedium); Text("بصمة الإصبع بس", style = MaterialTheme.typography.bodySmall) }
-                    Switch(bio, { v ->
-                        if (!v) { app.pins.biometricEnabled = false; bio = false }
-                        else dev.masroofy.app.security.Biometric.prompt(act, "تأكيد تفعيل البصمة", { app.pins.biometricEnabled = true; bio = true })
-                    }, enabled = dev.masroofy.app.security.Biometric.available(act))
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("الرقم السري وتغيير كلمة السر", "حماية فتح التطبيق", Icons.Filled.Password, Ink.expense) { onOpen("profile") }
-            } }
-            item { SectionTitle("البيانات", Icons.Filled.Storage, Ink.tool) }
-            item { GroupCard(Ink.toolBg) {
-                SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.tool) { onOpen("backup") }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("الملفات الشخصية", "أكتر من ملف بحسابات منفصلة", Icons.Filled.Person, Ink.tool) { onOpen("profiles") }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("بنود الدخل والمصروف", "زوّد أو اخفي بند", Icons.Filled.Category, Ink.tool) { onOpen("cats") }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("جرد الحسابات", "تطابق أرصدتك الحقيقية", Icons.Filled.FactCheck, Ink.tool) { onOpen("recon") }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("سجل العمليات والمحذوفات", "رجّع أي حركة اتحذفت", Icons.Filled.History, Ink.tool) { onOpen("audit") }
-            } }
-            item { SectionTitle("المزامنة والحساب", Icons.Filled.Cloud, Ink.transfer) }
-            item { GroupCard(Ink.transferBg) {
-                SettingsRow("الحساب والمزامنة", if (app.reg.lastOk > 0) "آخر مزامنة " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(app.reg.lastOk)) else "لسه ما اتزامنش", Icons.Filled.Cloud, Ink.transfer) { onCloud() }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("مزامنة الآن", "اسحب لتحت في الرئيسية برضه بيزامن", Icons.Filled.Sync, Ink.transfer) { onSync() }
-            } }
-            item { SectionTitle("الشاشة", Icons.Filled.Dashboard, Ink.jam) }
-            item { GroupCard(Ink.jamBg) {
-                SettingsRow("أقسام الرئيسية", "زوّد أو اخفي قسم من الرئيسية", Icons.Filled.Apps, Ink.jam) { onOpen("sections") }
-            } }
-            item { SectionTitle("شارك التطبيق", Icons.Filled.Share, Ink.income) }
-            item { GroupCard(Ink.incomeBg) {
-                SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
-            } }
-            item { SectionTitle("التطبيق", Icons.Filled.PhoneAndroid, MaterialTheme.colorScheme.onSurfaceVariant) }
-            item { GroupCard(Ink.neutralBg) {
-                SettingsRow("تحديث التطبيق", "الإصدار " + dev.masroofy.app.BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, MaterialTheme.colorScheme.onSurfaceVariant) { onOpen("update") }
-            } }
-        }
-        if (tools.isNotEmpty()) item { SectionTitle(if (q.isBlank()) "أدوات مالية" else "نتايج البحث", Icons.Filled.Apps, Ink.jam) }
-        items(tools.chunked(3).toList()) { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { t -> QuickTile(t.name, t.icon, t.color, { onOpen(t.key) }, Modifier.weight(1f)) }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
 }

@@ -97,19 +97,7 @@ private fun ago(t: Long): String = if (t <= 0) "لسه ما اتزامنش" else
                     if (openConflicts.isNotEmpty()) Text("${openConflicts.size} تعارض اتحل تلقائيًا (آخر تعديل كسب) وهو متسجّل للمراجعة.")
                 } }
                 SignInMethods(act, user?.email ?: "", ::run) { user = Cloud.user(act); tick++ }
-                Button({ SyncScheduler.kick(act, 0); msg = "بدأت المزامنة…" }, modifier = Modifier.fillMaxWidth()) { Text("زامن دلوقتي") }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("مزامنة تلقائية مع الموقع"); Switch(reg.syncEnabled, { v -> reg.syncEnabled = v; if (!v) app.unlink() else { SyncScheduler.ensurePeriodic(act); SyncScheduler.kick(act, 0) }; tick++ }) }
                 TextButton({ app.unlink(); Cloud.signOut(act); user = null; tick++ }) { Text("فصل الحساب (بيانات الجهاز تفضل محفوظة)") }
-            }
-
-            if (Updater.enabled) {
-                var upd by remember { mutableStateOf<Updater.Info?>(null) }; var updMsg by remember { mutableStateOf("") }
-                LaunchedEffect(Unit) { Updater.check().onSuccess { upd = it } }
-                upd?.let { u -> Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("في نسخة جديدة: ${u.versionName}", style = MaterialTheme.typography.titleMedium); if (u.notes.isNotBlank()) Text(u.notes)
-                    Button({ act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl))) }, modifier = Modifier.fillMaxWidth()) { Text("نزّل التحديث وثبّته") }
-                    Text("بياناتك بتفضل زي ما هي لأن التحديث بيتثبّت فوق النسخة الحالية.", style = MaterialTheme.typography.bodySmall) } } }
             }
 
             HorizontalDivider()

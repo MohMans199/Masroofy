@@ -13,7 +13,7 @@ import dev.masroofy.core.*
 import java.time.LocalDate
 
 /** شاشة التحليل الكامل: كل ملاحظات الموقع عن فلوسك + تفصيل بنود الشهر بالأرقام. */
-@Composable fun InsightsScreen(env: Env, back: () -> Unit) {
+@Composable fun InsightsScreen(env: Env, back: () -> Unit, onAssistant: () -> Unit = {}) {
     val l = env.ledger
     val notes = remember(l.txs.size, env.budgets, l.accounts.size) { Insights.forLedger(l, env.budgets) }
     val today = LocalDate.now()
@@ -25,6 +25,7 @@ import java.time.LocalDate
     val monthTotal = cats.sumOf { it.third }
     val bad = notes.filter { it.level == "bad" }; val warn = notes.filter { it.level == "warn" }; val good = notes.filter { it.level != "bad" && it.level != "warn" }
     Page("التحليل الذكي", back) {
+        item { Big("المساعد المالي — اسأل عن فلوسك", onAssistant, tonal = true) }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

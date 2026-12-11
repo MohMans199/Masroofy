@@ -69,12 +69,12 @@ jobs:
         working-directory: native
         run: |
           set +e
-          ./gradlew :app:testDebugUnitTest --tests '*HomePreviewTest*' > render.log 2>&1
+          ./gradlew :app:testDebugUnitTest --tests '*HomePreviewTest*' --tests '*SettingsPreviewTest*' > render.log 2>&1
           echo "EXIT=$?" >> render.log
           tail -60 render.log
           mkdir -p ../docs/ui
           cp render.log ../docs/ui/render.log 2>/dev/null || true
-          if [ -f app/build/ui-preview/home.png ]; then cp app/build/ui-preview/home.png ../docs/ui/home.png; fi
+          cp app/build/ui-preview/*.png ../docs/ui/ 2>/dev/null || true
           exit 0
       - name: نشر صورة الشاشة
         continue-on-error: true
