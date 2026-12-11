@@ -75,6 +75,8 @@ jobs:
           mkdir -p ../docs/ui
           cp render.log ../docs/ui/render.log 2>/dev/null || true
           cp app/build/ui-preview/*.png ../docs/ui/ 2>/dev/null || true
+          mkdir -p ../docs/ui/test-results
+          cp app/build/test-results/testDebugUnitTest/*.xml ../docs/ui/test-results/ 2>/dev/null || true
           exit 0
       - name: نشر صورة الشاشة
         continue-on-error: true
