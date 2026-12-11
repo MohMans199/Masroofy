@@ -72,6 +72,11 @@ class SettingsPreviewTest {
         out.parentFile?.mkdirs()
         out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("PREVIEW_OK " + out.absolutePath + " " + bmp.width + "x" + bmp.height)
+        // نتأكد إن الصورة فيها محتوى فعلًا (مش فاضية)
+        var nonEmpty = 0
+        for (y in 0 until h step 20) for (x in 0 until w step 20) if (bmp.getPixel(x, y) != 0) nonEmpty++
+        println("PREVIEW_PIXELS $name $nonEmpty")
+        check(nonEmpty > 500) { "الصورة فاضية: $name" }
     }
 
     private fun envFor(act: androidx.fragment.app.FragmentActivity, app: MasroofyApp): Env =
@@ -81,12 +86,12 @@ class SettingsPreviewTest {
     @Test fun settings() {
         val app = ApplicationProvider.getApplicationContext<MasroofyApp>()
         val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
-        shot(act, "settings", 3200) { SettingsTab(envFor(act, app), {}, {}, {}) }
+        shot(act, "settings", 4400) { SettingsTab(envFor(act, app), {}, {}, {}, previewEmail = "mohamed.mansour@gmail.com") }
     }
 
     @Test fun tools() {
         val app = ApplicationProvider.getApplicationContext<MasroofyApp>()
         val act = Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
-        shot(act, "tools", 1400) { ToolsHubScreen(envFor(act, app), {}, {}) }
+        shot(act, "tools", 1900) { ToolsHubScreen(envFor(act, app), {}, {}) }
     }
 }

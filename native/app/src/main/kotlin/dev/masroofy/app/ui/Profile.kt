@@ -22,7 +22,7 @@ import dev.masroofy.app.security.Biometric
  * الإعدادات: مكان واحد لكل حاجة بتتظبط مرة — الحساب، المزامنة والتحديث، الأمان، البيانات،
  * أقسام الرئيسية، الأدوات، والمشاركة. كل حاجة هنا مذكورة مرة واحدة بس، ومفيش شاشة تانية بتكررها.
  */
-@Composable fun SettingsTab(env: Env, onOpen: (String) -> Unit, onCloud: () -> Unit, onSignedOut: () -> Unit) {
+@Composable fun SettingsTab(env: Env, onOpen: (String) -> Unit, onCloud: () -> Unit, onSignedOut: () -> Unit, previewEmail: String? = null) {
     val app = env.app; val act = env.act
     var tick by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf("") }
@@ -32,20 +32,22 @@ import dev.masroofy.app.security.Biometric
     val simple = remember(tick) { env.settings["simple_mode"] == "1" }
     var pwEmail by remember { mutableStateOf("") }
     val user = remember(tick) { Cloud.user(act) }
-    val linked = app.isLinked && user != null
+    // previewEmail: بيتستخدم بس في صورة الشاشة اللي بتترسم في البناء (من غير تسجيل دخول حقيقي).
+    val email = user?.email ?: previewEmail
+    val linked = if (user == null && previewEmail != null) true else app.isLinked && user != null
     val providers = remember(tick) { Cloud.providers(act) }
     val hasPassword = providers.contains("password")
-    val bio = remember(tick) { app.pins.biometricEnabled }
+    val bio = remember(tick) { runCatching { app.pins.biometricEnabled }.getOrDefault(false) }
     val bioOk = Biometric.available(act)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Card(Modifier.fillMaxWidth().clickable { onCloud() }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                        Text((user?.email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
+                        Text((email?.firstOrNull()?.uppercase() ?: "م"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(user?.email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium)
+                        Text(email ?: "مش مسجّل دخول", style = MaterialTheme.typography.titleMedium)
                         Text(if (linked) "بياناتك بتتزامن مع الموقع" else "بياناتك على الجهاز ده بس — اضغط للدخول", style = MaterialTheme.typography.bodySmall)
                     }
                     Icon(Icons.Filled.ChevronLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -96,8 +98,8 @@ import dev.masroofy.app.security.Biometric
                     Text(if (!bioOk) "مفيش بصمة مسجّلة على الجهاز — سجّل بصمة من إعدادات الهاتف الأول" else "بصمة الإصبع بس. بصمة الوجه مش مفعّلة.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(bio, { v ->
-                    if (!v) { app.pins.biometricEnabled = false; tick++ }
-                    else Biometric.prompt(act, "تأكيد تفعيل البصمة", { app.pins.biometricEnabled = true; tick++ }, { msg = "البصمة ما اتأكدتش." })
+                    if (!v) { runCatching { app.pins.biometricEnabled = false }; tick++ }
+                    else Biometric.prompt(act, "تأكيد تفعيل البصمة", { runCatching { app.pins.biometricEnabled = true }; tick++ }, { msg = "البصمة ما اتأكدتش." })
                 }, enabled = bioOk)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

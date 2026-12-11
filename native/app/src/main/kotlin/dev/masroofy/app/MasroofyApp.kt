@@ -10,13 +10,14 @@ import dev.masroofy.app.sync.SyncScheduler
 import java.io.File
 
 class MasroofyApp : Application() {
-    lateinit var pins: PinStore; private set
+    /** بيتفتح أول ما يحتاجه حد: لو الـKeystore على الجهاز باظ، التطبيق يفتح برضه بدل ما يقع في الأولى. */
+    val pins: PinStore by lazy { PinStore(this) }
     lateinit var reg: Registry; private set
     private val dbs = HashMap<String, MasroofyDb>()
     private var repoCache: Pair<String, Repository>? = null
 
     override fun onCreate() {
-        super.onCreate(); pins = PinStore(this); reg = Registry(this)
+        super.onCreate(); reg = Registry(this)
         if (isLinked) SyncScheduler.ensurePeriodic(this)
         dev.masroofy.app.notify.Reminders.schedule(this)
     }
