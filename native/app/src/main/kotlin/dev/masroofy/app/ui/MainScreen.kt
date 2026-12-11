@@ -22,7 +22,7 @@ import dev.masroofy.app.MasroofyApp
 import dev.masroofy.core.*
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: String) { HOME("الرئيسية"), ACCOUNTS("الحسابات"), OPS("العمليات"), REPORTS("التقارير"), MORE("المزيد") }
+private enum class Tab(val label: String) { HOME("الرئيسية"), OPS("العمليات"), REPORTS("التقارير"), MORE("المزيد") }
 
 data class SheetRequest(val kind: TxKind, val accId: String = "")
 enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), TRANSFER("تحويل") }
@@ -67,10 +67,10 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
         bottomBar = { if (screen == null) NavigationBar {
             Tab.values().forEach { t ->
                 NavigationBarItem(selected = tab == t, onClick = { tab = t }, label = { Text(t.label) }, icon = {
-                    Icon(when (t) { Tab.HOME -> Icons.Filled.Home; Tab.ACCOUNTS -> Icons.Filled.AccountBalanceWallet; Tab.OPS -> Icons.Filled.SwapVert; Tab.REPORTS -> Icons.Filled.BarChart; Tab.MORE -> Icons.Filled.Menu }, null)
+                    Icon(when (t) { Tab.HOME -> Icons.Filled.Home; Tab.OPS -> Icons.Filled.SwapVert; Tab.REPORTS -> Icons.Filled.BarChart; Tab.MORE -> Icons.Filled.Menu }, null)
                 })
             } } },
-        floatingActionButton = { if (screen == null) FloatingActionButton(onClick = { if (ledger.accounts.none { !it.archived }) { addAcc = true; tab = Tab.ACCOUNTS } else sheet = SheetRequest(TxKind.EXPENSE) },
+        floatingActionButton = { if (screen == null) FloatingActionButton(onClick = { if (ledger.accounts.none { !it.archived }) { addAcc = true; tab = Tab.HOME } else sheet = SheetRequest(TxKind.EXPENSE) },
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Filled.Add, "إضافة") } }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
@@ -84,7 +84,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "insights" -> InsightsScreen(env, back)
                 sc == "profile" -> ProfileScreen(env, back, onOpen = { screen = it }, onCloud = { showCloud = true },
                     onSignedOut = { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME })
-                sc == "held" -> HeldScreen(env, back)
+                sc == "held" -> HeldScreen(env, back); sc == "sections" -> SectionsScreen(env, back)
                 sc == "assets" -> AssetsHubScreen(env, back) { screen = it }
                 sc == "zakat" -> ZakatScreen(env, back); sc == "assistant" -> AssistantScreen(env, back)
                 sc == "recon" -> ReconScreen(env, back); sc == "audit" -> AuditScreen(env, back)
@@ -94,10 +94,9 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
-                Tab.HOME -> HomeTab(ledger, budgets, settings = settings, simple = settings["simple_mode"] == "1", onAll = { tab = Tab.OPS }, onAddAcc = { addAcc = true },
+                Tab.HOME -> HomeTab(ledger, budgets, settings = settings, simple = settings["simple_mode"] == "1", onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true },
                     onOpen = { screen = it }, onAdd = { k, id -> sheet = SheetRequest(k, id) })
-                Tab.ACCOUNTS -> AccountsTab(ledger, onQuick = { k, id -> sheet = SheetRequest(k, id) }, onAdd = { addAcc = true }, onDetail = { screen = "acc:$it" })
                 Tab.OPS -> OpsTab(ledger, onOpen = { editTx = it }, onDelete = { id ->
                     val t = ledger.txs.firstOrNull { it.id == id }
                     scope.launch {
@@ -106,7 +105,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                         else if (t != null && t.type == TxType.IN) "اتحذفت واتخصم ${fmt(t.egp)} ج.م من حسابك." else "اتحذفت. تقدر تسترجعها من سجل العمليات والمحذوفات.")
                     } })
                 Tab.REPORTS -> ReportsTab(ledger)
-                Tab.MORE -> MoreTab(act, app, onCloud = { showCloud = true }, onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true }, onOpen = { screen = it })
+                Tab.MORE -> MoreTab(act, app, onCloud = { showCloud = true }, onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true }, onOpen = { screen = it }, settings = settings)
             }
         }
     }
@@ -129,9 +128,9 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
 }
 
 /** الرئيسية المختصرة: الإجمالي، ودخل/مصروف/ادخار الشهر، وزوّد/قلّل/حوّل، وحساباتي بأرصدتها،
- *  وبعدهم صف واحد لكل قسم كبير (الأمانات والديون، التحليل الذكي، آخر العمليات) بيفتح شاشته. */
+ *  وبعدهم صف واحد لكل قسم مفعّل (من المزيد ← أقسام الرئيسية) بيفتح شاشته. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, settings: Map<String, String> = emptyMap(), simple: Boolean = false, onAll: () -> Unit = {}, onAddAcc: () -> Unit = {},
+@Composable internal fun HomeTab(l: Ledger, budgets: Map<String, Double>, settings: Map<String, String> = emptyMap(), simple: Boolean = false, onAddAcc: () -> Unit = {},
                                 onSync: () -> Unit = {}, onOpen: (String) -> Unit = {}, onAdd: (TxKind, String) -> Unit = { _, _ -> }) {
     val f = l.flow()
     var refreshing by remember { mutableStateOf(false) }
@@ -201,16 +200,10 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                     }
                 }
             }
-            item { SectionTitle("الأمانات والديون", Icons.Filled.Handshake, MaterialTheme.colorScheme.tertiary) }
-            item { GroupCard(Ink.transferBg) {
-                MoneyRow("الأمانات والديون والجمعيات", "ليا ${fmt(l.owedToMe())} · عليّا ${fmt(l.iOwe())} · أمانات ${fmt(l.trustLeftTotal())} · حاجات معايا $held", Ink.transfer) { onOpen("assets") }
-            } }
-            if (!simple) {
-                item { GroupCard(Ink.toolBg) {
-                    MoneyRow("التحليل الذكي", "نصايح وأرقام عن شهرك", Ink.info) { onOpen("insights") }
-                } }
-                item { GroupCard(Ink.neutralBg) {
-                    MoneyRow("آخر العمليات", if (l.txs.isEmpty()) "لسه مفيش حركات" else "شوف كل حركاتك", MaterialTheme.colorScheme.onSurfaceVariant) { onAll() }
+            // كل قسم بيظهر مرة واحدة بس: اللي هنا مبيتكررش في المزيد، واللي بيتقفل من الإعدادات بيلاقيه هناك.
+            HOME_SECTIONS.filter { sectionOn(settings, it.key) && (!simple || it.key == "assets") }.forEach { s ->
+                item { GroupCard(sectionBg(s.key)) {
+                    MoneyRow(s.title, if (s.key == "assets") "ليا ${fmt(l.owedToMe())} · عليّا ${fmt(l.iOwe())} · أمانات ${fmt(l.trustLeftTotal())} · حاجات معايا $held" else s.sub, sectionColor(s.key)) { onOpen(s.key) }
                 } }
             }
         }
@@ -222,6 +215,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 Button({ actAcc = null; onAdd(TxKind.INCOME, a.id) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text("زوّد", style = MaterialTheme.typography.titleMedium) }
                 Button({ actAcc = null; onAdd(TxKind.EXPENSE, a.id) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Icon(Icons.Filled.Remove, null); Spacer(Modifier.width(8.dp)); Text("قلّل", style = MaterialTheme.typography.titleMedium) }
                 Button({ actAcc = null; onAdd(TxKind.TRANSFER, a.id) }, Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Icon(Icons.Filled.SwapHoriz, null); Spacer(Modifier.width(8.dp)); Text("حوّل منه", style = MaterialTheme.typography.titleMedium) }
+                OutlinedButton({ actAcc = null; onOpen("acc:" + a.id) }, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("كشف الحساب", style = MaterialTheme.typography.titleMedium) }
             } },
             confirmButton = { TextButton({ actAcc = null }) { Text("إلغاء") } })
     }
@@ -250,34 +244,6 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
             Text(value, style = MaterialTheme.typography.titleLarge, color = color)
         }
     }
-
-@Composable private fun AccountsTab(l: Ledger, onQuick: (TxKind, String) -> Unit, onAdd: () -> Unit, onDetail: (String) -> Unit) {
-    var q by remember { mutableStateOf("") }; var open by remember { mutableStateOf<String?>(null) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(q, { q = it }, label = { Text("بحث في الحسابات") }, singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onAdd) { Icon(Icons.Filled.Add, "حساب جديد") }
-        } }
-        if (l.accounts.isEmpty()) item { Text("مفيش حسابات. دوس + فوق لإضافة حساب، أو هات بياناتك من المزيد ← الحساب والمزامنة.") }
-        items(l.accounts.filter { !it.archived && it.name.contains(q, true) }, key = { it.id }) { a ->
-            Card(Modifier.fillMaxWidth().clickable { open = if (open == a.id) null else a.id }) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column { Text(a.name, style = MaterialTheme.typography.titleMedium); Text(a.type.key, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        Text("${fmt(l.balance(a))} ${if (a.unit == "EGP") "ج.م" else a.unit}", style = MaterialTheme.typography.titleMedium,
-                            color = if (l.balance(a) < 0) Ink.expense else Ink.income)
-                    }
-                    if (open == a.id) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ onQuick(TxKind.INCOME, a.id) }, Modifier.heightIn(min = 48.dp)) { Text("+") }
-                        FilledTonalButton({ onQuick(TxKind.EXPENSE, a.id) }) { Text("−") }
-                        FilledTonalButton({ onQuick(TxKind.TRANSFER, a.id) }) { Text("⇄") }
-                        OutlinedButton({ onDetail(a.id) }) { Text("كشف / تعديل") }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable private fun OpsTab(l: Ledger, onOpen: (Tx) -> Unit, onDelete: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
@@ -319,14 +285,13 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
 
 private data class Tool(val key: String, val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: androidx.compose.ui.graphics.Color)
 
-@Composable private fun MoreTab(act: androidx.fragment.app.FragmentActivity, app: MasroofyApp, onCloud: () -> Unit, onSync: () -> Unit, onOpen: (String) -> Unit) {
+@Composable private fun MoreTab(act: androidx.fragment.app.FragmentActivity, app: MasroofyApp, onCloud: () -> Unit, onSync: () -> Unit, onOpen: (String) -> Unit, settings: Map<String, String> = emptyMap()) {
     var q by remember { mutableStateOf("") }
     var bio by remember { mutableStateOf(app.pins.biometricEnabled) }
     val user = remember { dev.masroofy.app.cloud.Cloud.user(act) }
     val all = listOf(
-        Tool("debts", "الديون", Icons.Filled.Handshake, Ink.debt),
-        Tool("trusts", "الأمانات", Icons.Filled.Shield, Ink.trust),
-        Tool("jams", "الجمعيات", Icons.Filled.Groups, Ink.jam),
+        Tool("assets", "الأمانات والديون", Icons.Filled.Handshake, Ink.debt),
+        Tool("insights", "التحليل", Icons.Filled.Lightbulb, Ink.info),
         Tool("bills", "الفواتير", Icons.Filled.Receipt, Ink.bill),
         Tool("goals", "الأهداف", Icons.Filled.Flag, Ink.goal),
         Tool("invs", "الاستثمارات", Icons.Filled.TrendingUp, Ink.invest),
@@ -336,10 +301,10 @@ private data class Tool(val key: String, val name: String, val icon: androidx.co
         Tool("calendar", "التقويم", Icons.Filled.CalendarMonth, Ink.transfer),
         Tool("alerts", "التنبيهات", Icons.Filled.Notifications, Ink.warn),
         Tool("zakat", "الزكاة", Icons.Filled.VolunteerActivism, Ink.zakat),
-        Tool("assistant", "المساعد", Icons.Filled.SmartToy, Ink.info),
-        Tool("insights", "التحليل", Icons.Filled.Lightbulb, Ink.info)
+        Tool("assistant", "المساعد", Icons.Filled.SmartToy, Ink.info)
     )
-    val tools = all.filter { q.isBlank() || it.name.contains(q) }
+    // اللي ظاهر في الرئيسية مش بيتكرر هنا: قسم واحد، مكان واحد.
+    val tools = all.filter { !sectionOn(settings, it.key) }.filter { q.isBlank() || it.name.contains(q) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Card(Modifier.fillMaxWidth().clickable { onOpen("profile") }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -387,12 +352,22 @@ private data class Tool(val key: String, val name: String, val icon: androidx.co
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsRow("مزامنة الآن", "اسحب لتحت في الرئيسية برضه بيزامن", Icons.Filled.Sync, Ink.transfer) { onSync() }
             } }
+            item { SectionTitle("الشاشة", Icons.Filled.Dashboard, Ink.jam) }
+            item { GroupCard(Ink.jamBg) {
+                SettingsRow("أقسام الرئيسية", "زوّد أو اخفي قسم من الرئيسية", Icons.Filled.Apps, Ink.jam) { onOpen("sections") }
+            } }
+            item { SectionTitle("شارك التطبيق", Icons.Filled.Share, Ink.income) }
+            item { GroupCard(Ink.incomeBg) {
+                SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
+            } }
             item { SectionTitle("التطبيق", Icons.Filled.PhoneAndroid, MaterialTheme.colorScheme.onSurfaceVariant) }
             item { GroupCard(Ink.neutralBg) {
                 SettingsRow("تحديث التطبيق", "الإصدار " + dev.masroofy.app.BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, MaterialTheme.colorScheme.onSurfaceVariant) { onOpen("update") }
             } }
         }
-        item { SectionTitle(if (q.isBlank()) "أدوات مالية" else "نتايج البحث", Icons.Filled.Apps, Ink.jam) }
+        if (tools.isNotEmpty()) item { SectionTitle(if (q.isBlank()) "أدوات مالية" else "نتايج البحث", Icons.Filled.Apps, Ink.jam) }
         items(tools.chunked(3).toList()) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { t -> QuickTile(t.name, t.icon, t.color, { onOpen(t.key) }, Modifier.weight(1f)) }
