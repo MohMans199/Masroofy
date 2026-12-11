@@ -74,6 +74,12 @@ fun txTag(t: Tx): String = when (t.type) {
     else -> ""
 }
 
+fun tsOf(date: String): String = if (isDate(date)) date + "T" + java.time.LocalTime.now().withSecond(0).withNano(0).toString().take(5) else java.time.LocalDateTime.now().withSecond(0).withNano(0).toString()
+fun str(x: Any?) = x?.toString() ?: ""
+fun num(x: Any?) = WebSync.num(x)
+fun accOpts(env: Env, withOut: String?, first: String? = null): List<Pair<String, String>> =
+    (if (first != null) listOf("" to first) else emptyList()) + env.egpAccs.map { it.id to it.name } + (if (withOut != null) listOf(Actions.OUT to withOut) else emptyList())
+
 /** صفحة كاملة بعنوان وزر رجوع وقايمة قابلة للتمرير. */
 @Composable fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
