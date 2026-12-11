@@ -1,62 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="2" skipped="0" failures="2" errors="0" timestamp="2026-12-11T00:52:01" hostname="runnervm5g69j" time="0.087">
+<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T00:58:59" hostname="runnervmr193z" time="2.564">
   <properties/>
-  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.059">
-    <failure message="java.lang.IllegalStateException: WorkManager is not initialized properly.  You have explicitly disabled WorkManagerInitializer in your manifest, have not manually called WorkManager#initialize at this point, and your Application does not implement Configuration.Provider." type="java.lang.IllegalStateException">java.lang.IllegalStateException: WorkManager is not initialized properly.  You have explicitly disabled WorkManagerInitializer in your manifest, have not manually called WorkManager#initialize at this point, and your Application does not implement Configuration.Provider.
-	at androidx.work.impl.WorkManagerImpl.getInstance(WorkManagerImpl.java:170)
-	at androidx.work.WorkManager.getInstance(WorkManager.java:184)
-	at dev.masroofy.app.notify.Reminders.schedule(Reminders.kt:34)
-	at dev.masroofy.app.MasroofyApp.onCreate(MasroofyApp.kt:22)
-	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1316)
-	at org.robolectric.android.internal.RoboMonitoringInstrumentation.callApplicationOnCreate(RoboMonitoringInstrumentation.java:153)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$installAndCreateApplication$2(AndroidTestEnvironment.java:403)
-	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:82)
-	at org.robolectric.android.internal.AndroidTestEnvironment.installAndCreateApplication(AndroidTestEnvironment.java:401)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$0(AndroidTestEnvironment.java:280)
-	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:51)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$1(AndroidTestEnvironment.java:277)
-	at com.google.common.base.Suppliers$NonSerializableMemoizingSupplier.get(Suppliers.java:181)
-	at org.robolectric.RuntimeEnvironment.lambda$getApplication$0(RuntimeEnvironment.java:75)
-	at org.robolectric.shadows.ShadowInstrumentation.runOnMainSyncNoIdle(ShadowInstrumentation.java:1190)
-	at org.robolectric.RuntimeEnvironment.getApplication(RuntimeEnvironment.java:75)
-	at org.robolectric.android.internal.AndroidTestEnvironment.setUpApplicationState(AndroidTestEnvironment.java:248)
-	at org.robolectric.RobolectricTestRunner.beforeTest(RobolectricTestRunner.java:283)
-	at org.robolectric.internal.SandboxTestRunner$2.lambda$evaluate$2(SandboxTestRunner.java:285)
-	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:104)
-	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
-	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
-	at java.base/java.lang.Thread.run(Thread.java:840)
-</failure>
-  </testcase>
-  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.028">
-    <failure message="java.lang.IllegalStateException: WorkManager is not initialized properly.  You have explicitly disabled WorkManagerInitializer in your manifest, have not manually called WorkManager#initialize at this point, and your Application does not implement Configuration.Provider." type="java.lang.IllegalStateException">java.lang.IllegalStateException: WorkManager is not initialized properly.  You have explicitly disabled WorkManagerInitializer in your manifest, have not manually called WorkManager#initialize at this point, and your Application does not implement Configuration.Provider.
-	at androidx.work.impl.WorkManagerImpl.getInstance(WorkManagerImpl.java:170)
-	at androidx.work.WorkManager.getInstance(WorkManager.java:184)
-	at dev.masroofy.app.notify.Reminders.schedule(Reminders.kt:34)
-	at dev.masroofy.app.MasroofyApp.onCreate(MasroofyApp.kt:22)
-	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1316)
-	at org.robolectric.android.internal.RoboMonitoringInstrumentation.callApplicationOnCreate(RoboMonitoringInstrumentation.java:153)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$installAndCreateApplication$2(AndroidTestEnvironment.java:403)
-	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:82)
-	at org.robolectric.android.internal.AndroidTestEnvironment.installAndCreateApplication(AndroidTestEnvironment.java:401)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$0(AndroidTestEnvironment.java:280)
-	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:51)
-	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$1(AndroidTestEnvironment.java:277)
-	at com.google.common.base.Suppliers$NonSerializableMemoizingSupplier.get(Suppliers.java:181)
-	at org.robolectric.RuntimeEnvironment.lambda$getApplication$0(RuntimeEnvironment.java:75)
-	at org.robolectric.shadows.ShadowInstrumentation.runOnMainSyncNoIdle(ShadowInstrumentation.java:1190)
-	at org.robolectric.RuntimeEnvironment.getApplication(RuntimeEnvironment.java:75)
-	at org.robolectric.android.internal.AndroidTestEnvironment.setUpApplicationState(AndroidTestEnvironment.java:248)
-	at org.robolectric.RobolectricTestRunner.beforeTest(RobolectricTestRunner.java:283)
-	at org.robolectric.internal.SandboxTestRunner$2.lambda$evaluate$2(SandboxTestRunner.java:285)
-	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:104)
-	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
-	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
-	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
-	at java.base/java.lang.Thread.run(Thread.java:840)
-</failure>
-  </testcase>
-  <system-out><![CDATA[]]></system-out>
+  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.151"/>
+  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.413"/>
+  <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/tools.png 1080x1900
+PREVIEW_PIXELS tools 5130
+PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings.png 1080x4400
+PREVIEW_PIXELS settings 11880
+]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
