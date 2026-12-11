@@ -23,6 +23,9 @@ import dev.masroofy.app.security.Biometric
  * الإعدادات: تلات صفوف بس — الإعدادات (كل حاجة بتتظبط)، المشاركة، والحساب.
  * اللي بيتظبط مرة واحدة عاش جوه «الإعدادات» بدل ما يتفرّع على الشاشة كلها.
  */
+/** رقم النسخة اللي المستخدم يشوفه: 2.0.0 مش 2.0.0-alpha31. */
+private fun versionLabel(): String = BuildConfig.VERSION_NAME.substringBefore("-")
+
 @Composable fun SettingsTab(env: Env, onOpen: (String) -> Unit, onCloud: () -> Unit, onSignedOut: () -> Unit, previewEmail: String? = null) {
     val act = env.act
     val user = remember { Cloud.user(act) }
@@ -58,22 +61,26 @@ import dev.masroofy.app.security.Biometric
         // التطبيق: التحديث حاجة مستقلة عن المزامنة، فله قسمه.
         item { SectionTitle("التطبيق", Icons.Filled.SystemUpdate, Ink.tool) }
         item { GroupCard(Ink.toolBg) {
-            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, Ink.tool) { onOpen("update") }
+            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + versionLabel(), Icons.Filled.SystemUpdate, Ink.tool) { onOpen("update") }
         } }
         // المزامنة والنسخ: جملة واحدة بتقول الحالة، والمزامنة اليدوية جنبها كتحكم تانوي.
         item { SectionTitle("المزامنة والنسخ الاحتياطي", Icons.Filled.Sync, Ink.transfer) }
         item { GroupCard(Ink.transferBg) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // سطر واحد: الحالة، وزمّن دلوقتي كتحكم تانوي، والسويتش — مش تلات عناصر متفرقة.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         when {
-                            !linked -> "بياناتك على الجهاز ده بس — سجّل دخول عشان تتزامن"
+                            !linked -> "بياناتك على الجهاز ده بس — سجّل دخول"
                             !app.reg.syncEnabled -> "المزامنة التلقائية مقفولة"
-                            app.reg.lastOk > 0 -> "بتتزامن لوحدها · آخر مرة " + agoAr(app.reg.lastOk)
-                            else -> "بتتزامن لوحدها · لسه ما اتزامنتش"
+                            app.reg.lastOk > 0 -> "بتتزامن · آخر مرة " + agoAr(app.reg.lastOk)
+                            else -> "بتتزامن · لسه ما اتزامنتش"
                         },
-                        style = MaterialTheme.typography.titleMedium)
+                        style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     if (linked && env.pending > 0) Text("${env.pending} تعديل مستني الرفع", style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton({ if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud() }) {
+                    Icon(Icons.Filled.Sync, "زامن دلوقتي", tint = Ink.transfer)
                 }
                 Switch(app.reg.syncEnabled, { v ->
                     app.reg.syncEnabled = v
@@ -83,17 +90,10 @@ import dev.masroofy.app.security.Biometric
             }
             if (linked && app.reg.lastError.isNotEmpty()) Text("آخر مشكلة: " + app.reg.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud() }) {
-                    Text(if (linked) "زامن دلوقتي" else "سجّل دخول")
-                }
-                Spacer(Modifier.weight(1f))
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.transfer) { onOpen("backup") }
         } }
         item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
-        item { GroupCard(Ink.expenseBg) {
+        item { GroupCard(Ink.neutralBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("فتح بالبصمة", style = MaterialTheme.typography.titleMedium)

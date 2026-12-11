@@ -120,6 +120,6 @@ class SettingsPreviewTest {
             ),
             trusts = listOf(dev.masroofy.core.Trust("tr1", "أولاد"))
         )
-        shot(act, "ops", 1700) { OpsTab(l, {}, {}) }
+        shot(act, "ops", 1700) { OpsTab(l, {}) }
     }
 }

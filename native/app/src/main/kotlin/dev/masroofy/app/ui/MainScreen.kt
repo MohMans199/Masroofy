@@ -98,13 +98,7 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 Tab.HOME -> HomeTab(ledger, budgets, settings = settings, simple = settings["simple_mode"] == "1", onAddAcc = { addAcc = true },
                     onSync = { if (app.isLinked && app.reg.syncEnabled) dev.masroofy.app.sync.SyncScheduler.kick(act, 0) else showCloud = true },
                     onOpen = { screen = it }, onAdd = { k, id -> sheet = SheetRequest(k, id) })
-                Tab.OPS -> OpsTab(ledger, onOpen = { editTx = it }, onDelete = { id ->
-                    val t = ledger.txs.firstOrNull { it.id == id }
-                    scope.launch {
-                        repo.deleteTx(id)
-                        snack.showSnackbar(if (t != null && t.type == TxType.OUT) "اتحذفت وردّت ${fmt(t.egp)} ج.م على حسابك. تقدر تسترجعها من سجل العمليات والمحذوفات."
-                        else if (t != null && t.type == TxType.IN) "اتحذفت واتخصم ${fmt(t.egp)} ج.م من حسابك." else "اتحذفت. تقدر تسترجعها من سجل العمليات والمحذوفات.")
-                    } })
+                Tab.OPS -> OpsTab(ledger, onOpen = { editTx = it })
                 Tab.REPORTS -> ReportsTab(ledger)
                 Tab.SETTINGS -> SettingsTab(env, onOpen = { screen = it }, onCloud = { showCloud = true },
                     onSignedOut = { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME })
@@ -247,15 +241,15 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
         }
     }
 
-@Composable internal fun OpsTab(l: Ledger, onOpen: (Tx) -> Unit, onDelete: (String) -> Unit) {
+@Composable internal fun OpsTab(l: Ledger, onOpen: (Tx) -> Unit) {
     var q by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { OutlinedTextField(q, { q = it }, label = { Text("بحث في العمليات") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-        items(l.txs.sortedByDescending { it.ts }.filter { q.isBlank() || (it.note + it.cat + txTitle(l, it)).contains(q, true) }, key = { it.id }) { TxRow(l, it, onDelete, onOpen) }
+        items(l.txs.sortedByDescending { it.ts }.filter { q.isBlank() || (it.note + it.cat + txTitle(l, it)).contains(q, true) }, key = { it.id }) { TxRow(l, it, onOpen) }
     }
 }
 
-@Composable private fun TxRow(l: Ledger, t: Tx, onDelete: ((String) -> Unit)?, onOpen: ((Tx) -> Unit)? = null) {
+@Composable private fun TxRow(l: Ledger, t: Tx, onOpen: ((Tx) -> Unit)? = null) {
     val a = l.accounts.firstOrNull { it.id == t.acc }
     val title = txTitle(l, t)
     val tag = txTag(t)
@@ -282,7 +276,6 @@ private fun unitLabel(a: Account) = if (a.unit == "EGP") "ج.م" else if (a.unit
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text((if (t.type == TxType.MOVE) "" else if (t.sign > 0) "+" else "−") + fmt(t.amt), style = MaterialTheme.typography.titleMedium, color = tint)
-            if (onDelete != null) IconButton({ onDelete(t.id) }) { Icon(Icons.Filled.Delete, "حذف") }
         }
     }
 }

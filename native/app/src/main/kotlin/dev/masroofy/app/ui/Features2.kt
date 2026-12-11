@@ -260,9 +260,16 @@ import java.time.LocalDate
     val editable = t.type == TxType.IN || t.type == TxType.OUT
     val cats = if (t.type == TxType.IN) env.inCats() else env.outCats()
     val head = "${env.accName(t.acc)} · ${t.ts.replace('T', ' ')}"
+    var confirmDel by remember { mutableStateOf(false) }
     if (!editable) { AlertDialog(onDismissRequest = onDismiss, title = { Text("تفاصيل الحركة") }, text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(head); Text("المبلغ: ${fmt(t.amt)}"); if (t.note.isNotBlank()) Text(t.note)
-        Note("الحركة دي مرتبطة بدين/أمانة/جمعية/تحويل. عدّلها من شاشتها الأصلية، أو احذفها من العمليات وسجّلها صح.") } },
-        confirmButton = { TextButton(onDismiss) { Text("تمام") } }); return }
+        Note("الحركة دي مرتبطة بدين/أمانة/جمعية/تحويل. عدّلها من شاشتها الأصلية، أو احذفها وسجّلها صح.") } },
+        confirmButton = { TextButton(onDismiss) { Text("تمام") } },
+        dismissButton = { TextButton({ confirmDel = true }) { Text("حذف الحركة", color = MaterialTheme.colorScheme.error) } })
+        if (confirmDel) AlertDialog(onDismissRequest = { confirmDel = false }, title = { Text("تحذف الحركة؟") },
+            text = { Text("هتتشال من القوائم ومن الحساب. تقدر ترجّعها من «سجل العمليات والمحذوفات».") },
+            confirmButton = { TextButton({ confirmDel = false; env.run("اتحذفت") { env.repo.deleteTx(t.id) }; onDismiss() }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ confirmDel = false }) { Text("إلغاء") } })
+        return }
     FormDialog("تعديل الحركة", listOf(F("h", "", "hint", text = { head }), F("amt", "المبلغ", "num"), F("cat", "البند", "select", (cats + t.cat).distinct().map { it to it }), F("note", "ملاحظة")),
         mapOf("amt" to t.amt.toString().removeSuffix(".0"), "cat" to t.cat, "note" to t.note), validate = { if (numOf(it["amt"] ?: "") <= 0) "اكتب مبلغ أكبر من صفر" else null },
         onDelete = { env.repo.deleteTx(t.id) }, deleteLabel = "حذف الحركة", onDismiss = onDismiss) { v -> env.repo.editTx(t.id, numOf(v["amt"]!!), v["cat"] ?: t.cat, v["note"] ?: "") }
