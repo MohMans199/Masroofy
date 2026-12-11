@@ -14,20 +14,20 @@
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:parseDebugLocalResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugResources
-> Task :app:javaPreCompileDebug
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
+> Task :app:mergeDebugResources
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
@@ -35,25 +35,26 @@
 
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/security/Biometric.kt:4:8 'class FingerprintManager : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Extras.kt:75:28 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Held.kt:38:52 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Held.kt:100:52 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:332:50 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
-w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:380:83 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:297:50 'val Icons.Filled.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.TrendingUp.
+w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/MainScreen.kt:345:83 'val Icons.Filled.FactCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.FactCheck.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:69:84 'val Icons.Filled.Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Login.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/Profile.kt:137:93 'val Icons.Filled.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Logout.
 w: file:///home/runner/work/Masroofy/Masroofy/native/app/src/main/kotlin/dev/masroofy/app/ui/TxSheet.kt:128:196 'fun Modifier.menuAnchor(): Modifier' is deprecated. Use overload that takes MenuAnchorType and enabled parameters.
 
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796913921420.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796948207235.json
 
-BUILD SUCCESSFUL in 41s
+BUILD SUCCESSFUL in 36s
 33 actionable tasks: 31 executed, 2 up-to-date
 EXIT=0
