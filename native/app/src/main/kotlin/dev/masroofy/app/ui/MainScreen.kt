@@ -89,6 +89,8 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                 sc == "profiles" -> ProfilesScreen(env, back) { ownerKey = app.owner + "/" + app.reg.activePid; screen = null; tab = Tab.HOME }
                 sc == "backup" -> BackupScreen(env, back, onRestoreFile = { restoreJson = it; showCloud = true }, onCloud = { showCloud = true })
                 sc == "update" -> UpdateScreen(env, back); sc == "security" -> SecurityScreen(env, back); sc == "salary" -> SalaryScreen(env, back)
+                sc == "settings" -> SettingsGroupScreen(env, back, onOpen = { screen = it }, onCloud = { showCloud = true })
+                sc == "share" -> ShareScreen(env, back)
                 sc.startsWith("acc:") -> AccountDetailScreen(env, sc.removePrefix("acc:")) { screen = null }
                 else -> screen = null
             } else when (tab) {
