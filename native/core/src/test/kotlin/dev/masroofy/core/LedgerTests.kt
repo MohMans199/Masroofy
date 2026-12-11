@@ -122,8 +122,9 @@ fun cloudTests(chk: (String, Boolean) -> Unit) {
         "profiles" to mapOf("list" to listOf(mapOf("id" to "main", "name" to "حسابي"))))
     val im = CloudMapper.parse(docs)
     chk("C1 accounts parsed", im.accounts.size == 3 && im.accounts[1].type == AccountType.FX && im.accounts[1].unit == "USD" && im.accounts[1].archived)
-    chk("C2 txs from all month parts, tombstone dropped", im.txs.map { it.id }.toSet() == setOf("t1", "t2", "t3"))
-    chk("C3 unknown tx type counted as skipped", im.skippedTxs == 1)
+    chk("C2 txs from all month parts, tombstone dropped", im.txs.map { it.id }.toSet() == setOf("t1", "t2", "t3", "bad"))
+    // النوع المجهول بقى بيتحفظ باسم «حركة أخرى» بدل ما يختفي، ومن غير ما يأثر على أي رصيد
+    chk("C3 unknown tx type kept as UNKNOWN, not skipped", im.txs.first { it.id == "bad" }.type == TxType.UNKNOWN && im.skippedTxs == 0)
     val l = Ledger(im.accounts, im.txs, im.debts, im.trusts)
     chk("C4 balance cash = 100+500-200-50", l.balance(im.accounts[0]) == 350.0)
     chk("C5 with-others holds 200, not liquid", l.heldWithOthers() == 200.0 && l.liquidAll() == 350.0)
