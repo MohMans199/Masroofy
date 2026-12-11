@@ -35,7 +35,13 @@ data class Tx(
     val sg: Int? = null, val kind: String = "", val ref: String = "",
     val cat: String = "", val note: String = "", val reason: String = "",
     val egp: Double = 0.0, val deleted: Boolean = false, val u: Long = 0
-) { val sign: Int get() = sg ?: if (type == TxType.IN) 1 else -1 }
+) {
+    /** الإشارة: المخزنة أولًا، وإلا الافتراضي حسب النوع (أمانة مستلمة/قبض جمعية/بيع استثمار داخل، والباقي خارج). */
+    val sign: Int get() = sg ?: when (type) {
+        TxType.IN, TxType.TRUST_IN, TxType.JAM_GET, TxType.INV_IN -> 1
+        else -> -1
+    }
+}
 
 enum class DebtDir { FOR_ME, ON_ME }
 data class Debt(val id: String, val who: String, val dir: DebtDir, val principal: Double, val due: String = "")

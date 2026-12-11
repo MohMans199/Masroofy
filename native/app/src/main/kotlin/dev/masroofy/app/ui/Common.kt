@@ -60,7 +60,6 @@ fun txTitle(l: Ledger, t: Tx): String {
 
 /** الشارة الصغيرة جانب الحركة (أمانة/دين/تحويل...). */
 fun txTag(t: Tx): String = when (t.type) {
-    TxType.MOVE -> "تحويل"
     TxType.ADJ -> "تسوية"
     TxType.TRUST_IN -> "أمانة"
     TxType.TRUST_OUT -> if (t.kind == "borrow") "لازم يتردّ" else "أمانة"
