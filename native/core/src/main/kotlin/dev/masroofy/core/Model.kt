@@ -13,7 +13,9 @@ enum class TxType(val key: String) {
     TRUST_IN("tin"), TRUST_OUT("tout"),
     DEBT_NEW("dnew"), DEBT_PAY("dpay"),
     JAM_PAY("jpay"), JAM_GET("jget"),
-    INV_OUT("iout"), INV_IN("iin");
+    INV_OUT("iout"), INV_IN("iin"),
+    /** نوع مش معروف (بيانات قديمة أو من نسخة أحدث): يظهر في القوائم باسم «حركة أخرى» ومش بيأثر على أي رصيد. */
+    UNKNOWN("unknown");
     companion object { fun of(k: String?) = values().firstOrNull { it.key == k } }
 }
 
@@ -39,6 +41,7 @@ data class Tx(
     /** الإشارة: المخزنة أولًا، وإلا الافتراضي حسب النوع (أمانة مستلمة/قبض جمعية/بيع استثمار داخل، والباقي خارج). */
     val sign: Int get() = sg ?: when (type) {
         TxType.IN, TxType.TRUST_IN, TxType.JAM_GET, TxType.INV_IN -> 1
+        TxType.UNKNOWN -> 0
         else -> -1
     }
 }

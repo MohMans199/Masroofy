@@ -31,11 +31,9 @@ import dev.masroofy.app.security.Biometric
     val linked = if (user == null && previewEmail != null) true else env.app.isLinked && user != null
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { GroupCard(Ink.neutralBg) {
-            SettingsRow("الإعدادات", "الأمان، النسخ الاحتياطي، البيانات، العرض", Icons.Filled.Settings, Ink.transfer) { onOpen("settings") }
+            SettingsRow("الإعدادات", "المزامنة، النسخ الاحتياطي، الأمان، البيانات، العرض", Icons.Filled.Settings, Ink.transfer) { onOpen("settings") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
+            SettingsRow("المشاركة", "شارك التطبيق وادعُ صديق", Icons.Filled.Share, Ink.income) { onOpen("share") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("الحساب", if (linked) (email ?: "") + " · بياناتك بتتزامن" else "مش مسجّل دخول — اضغط للدخول", Icons.Filled.Person, MaterialTheme.colorScheme.onSurfaceVariant) { onCloud() }
         } }
@@ -57,17 +55,25 @@ import dev.masroofy.app.security.Biometric
     val bio = remember(tick) { runCatching { app.pins.biometricEnabled }.getOrDefault(false) }
     val bioOk = Biometric.available(act)
     Page("الإعدادات", onBack) {
-        // المزامنة والنسخ والتحديث: مكان واحد. الأساسي ظاهر (المزامنة)، والباقي جوه «التحديث والنسخ».
+        // التطبيق: التحديث حاجة مستقلة عن المزامنة، فله قسمه.
+        item { SectionTitle("التطبيق", Icons.Filled.SystemUpdate, Ink.tool) }
+        item { GroupCard(Ink.toolBg) {
+            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, Ink.tool) { onOpen("update") }
+        } }
+        // المزامنة والنسخ: جملة واحدة بتقول الحالة، والمزامنة اليدوية جنبها كتحكم تانوي.
         item { SectionTitle("المزامنة والنسخ الاحتياطي", Icons.Filled.Sync, Ink.transfer) }
         item { GroupCard(Ink.transferBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("مزامنة تلقائية", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (!linked) "سجّل دخول من صف الحساب الأول"
-                        else if (app.reg.lastOk > 0) "آخر مزامنة " + agoAr(app.reg.lastOk) + (if (env.pending > 0) " · ${env.pending} تعديل مستني" else "")
-                        else "لسه ما اتزامنش",
-                        style = MaterialTheme.typography.bodySmall)
+                        when {
+                            !linked -> "بياناتك على الجهاز ده بس — سجّل دخول عشان تتزامن"
+                            !app.reg.syncEnabled -> "المزامنة التلقائية مقفولة"
+                            app.reg.lastOk > 0 -> "بتتزامن لوحدها · آخر مرة " + agoAr(app.reg.lastOk)
+                            else -> "بتتزامن لوحدها · لسه ما اتزامنتش"
+                        },
+                        style = MaterialTheme.typography.titleMedium)
+                    if (linked && env.pending > 0) Text("${env.pending} تعديل مستني الرفع", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(app.reg.syncEnabled, { v ->
                     app.reg.syncEnabled = v
@@ -77,11 +83,14 @@ import dev.masroofy.app.security.Biometric
             }
             if (linked && app.reg.lastError.isNotEmpty()) Text("آخر مشكلة: " + app.reg.lastError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("زامن دلوقتي", if (linked) "بيرفع تعديلاتك وينزّل الجديد" else "محتاج تسجيل دخول الأول", Icons.Filled.Sync, Ink.transfer) {
-                if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ if (linked) { dev.masroofy.app.sync.SyncScheduler.kick(act, 0); env.toast("بيمزامن...") } else onCloud() }) {
+                    Text(if (linked) "زامن دلوقتي" else "سجّل دخول")
+                }
+                Spacer(Modifier.weight(1f))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("التحديث والنسخ الاحتياطي", "تحديث التطبيق، نسخة احتياطية أو استيراد", Icons.Filled.Backup, Ink.transfer) { onOpen("syncopts") }
+            SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.transfer) { onOpen("backup") }
         } }
         item { SectionTitle("الأمان", Icons.Filled.Lock, Ink.expense) }
         item { GroupCard(Ink.expenseBg) {
@@ -122,8 +131,8 @@ import dev.masroofy.app.security.Biometric
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("سجل العمليات والمحذوفات", "شوف أي حركة وترجّعها", Icons.Filled.History, Ink.tool) { onOpen("audit") }
         } }
-        item { SectionTitle("العرض", Icons.Filled.Visibility, Ink.tool) }
-        item { GroupCard(Ink.toolBg) {
+        item { SectionTitle("العرض والرئيسية", Icons.Filled.Visibility, Ink.jam) }
+        item { GroupCard(Ink.jamBg) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("وضع بسيط", style = MaterialTheme.typography.titleLarge)
@@ -131,9 +140,7 @@ import dev.masroofy.app.security.Biometric
                 }
                 Switch(simple, { v -> env.run { env.repo.putSetting("simple_mode", if (v) "1" else "0") }; tick++ })
             }
-        } }
-        item { SectionTitle("الرئيسية والأدوات", Icons.Filled.Apps, Ink.jam) }
-        item { GroupCard(Ink.jamBg) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("أقسام الرئيسية", "زوّد أو اخفي قسم من الرئيسية", Icons.Filled.Apps, Ink.jam) { onOpen("sections") }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow("أدوات مالية", "الأقسام اللي مش على الرئيسية: فواتير، أهداف، ميزانيات...", Icons.Filled.Apps, Ink.jam) { onOpen("tools") }
@@ -142,15 +149,15 @@ import dev.masroofy.app.security.Biometric
     }
 }
 
-/** تفاصيل المزامنة: تحديث التطبيق والنسخ الاحتياطي في مكان واحد، تحت الصف اللي فوق. */
-@Composable fun SyncOptionsScreen(env: Env, onBack: () -> Unit, onOpen: (String) -> Unit) {
-    Page("التحديث والنسخ الاحتياطي", onBack) {
-        item { GroupCard(Ink.transferBg) {
-            SettingsRow("تحديث التطبيق", "الإصدار الحالي " + BuildConfig.VERSION_NAME, Icons.Filled.SystemUpdate, Ink.transfer) { onOpen("update") }
+/** المشاركة: شارك التطبيق وادعُ صديق. */
+@Composable fun ShareScreen(env: Env, onBack: () -> Unit) {
+    val act = env.act
+    Page("المشاركة", onBack) {
+        item { GroupCard(Ink.incomeBg) {
+            SettingsRow("شارك التطبيق", "ابعت لينك التطبيق لأي حد", Icons.Filled.Share, Ink.income) { shareApp(act) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow("نسخة احتياطية / استيراد", "ملف JSON أو نسخة من السحابة", Icons.Filled.Backup, Ink.transfer) { onOpen("backup") }
+            SettingsRow("ادعُ صديق", "دعوة منك مع لينك التحميل", Icons.Filled.PersonAdd, Ink.income) { inviteFriend(act) }
         } }
-        item { Note("المزامنة بتشتغل لوحدها في الخلفية لما يكون فيه نت. النسخة الاحتياطية بتتحفظ بملف تقدر تحتفظ بيه أو ترفعه على درايف.") }
     }
 }
 

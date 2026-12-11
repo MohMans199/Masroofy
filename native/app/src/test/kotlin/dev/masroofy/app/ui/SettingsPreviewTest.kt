@@ -114,10 +114,12 @@ class SettingsPreviewTest {
                 dev.masroofy.core.Tx("t2", dev.masroofy.core.TxType.OUT, "2026-12-11T02:18", acc = "a1", amt = 10.0, cat = "صدقة", egp = 10.0),
                 dev.masroofy.core.Tx("t3", dev.masroofy.core.TxType.MOVE, "2026-12-11T02:17", acc = "a2", to = "a1", amt = 300.0),
                 dev.masroofy.core.Tx("t4", dev.masroofy.core.TxType.OUT, "2026-12-10T12:01", acc = "a1", amt = 10.0, egp = 10.0),
-                dev.masroofy.core.Tx("t5", dev.masroofy.core.TxType.TRUST_OUT, "2026-12-10T22:31", acc = "a1", amt = 200.0, ref = "tr1", kind = "spend", egp = 200.0)
+                dev.masroofy.core.Tx("t5", dev.masroofy.core.TxType.TRUST_OUT, "2026-12-10T22:31", acc = "a1", amt = 200.0, ref = "tr1", kind = "spend", egp = 200.0),
+                dev.masroofy.core.Tx("t6", dev.masroofy.core.TxType.OUT, "2026-12-09T19:10", acc = "a1", amt = 75.0, cat = "أكل", note = "عشاء مع الشغل في مطعم جنب البيت", egp = 75.0),
+                dev.masroofy.core.Tx("t7", dev.masroofy.core.TxType.UNKNOWN, "2026-12-09T08:00", acc = "a1", amt = 5.0, egp = 5.0)
             ),
             trusts = listOf(dev.masroofy.core.Trust("tr1", "أولاد"))
         )
-        shot(act, "ops", 1300) { OpsTab(l, {}, {}) }
+        shot(act, "ops", 1700) { OpsTab(l, {}, {}) }
     }
 }

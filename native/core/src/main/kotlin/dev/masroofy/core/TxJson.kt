@@ -32,7 +32,7 @@ object TxJson {
     }
 
     fun fromJ(j: J): Tx? {
-        val type = TxType.of(j["t"]?.toString()) ?: return null; val id = j["id"]?.toString() ?: return null
+        val type = TxType.of(j["t"]?.toString()) ?: TxType.UNKNOWN; val id = j["id"]?.toString() ?: return null
         val amt = (j["amt"] as? Number)?.toDouble() ?: return null
         fun s(k: String) = j[k]?.toString() ?: ""
         return Tx(id, type, s("ts"), s("acc"), s("to"), s("from"), amt, (j["amt2"] as? Number)?.toDouble(), (j["sg"] as? Number)?.toInt(),

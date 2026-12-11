@@ -33,79 +33,46 @@ class Env(val act: FragmentActivity, val app: MasroofyApp, val repo: Repository,
     fun trustStats(t: J) = ledger.trustStats(Trust(t["id"].toString(), t["name"]?.toString() ?: ""))
 }
 
-/** عنوان الحركة بالعربي: نوعها في كلمات، وإيه اللي اتصرف فيه أو جت منين. عمره ما بيرجّع مفتاح خام ولا فاضي. */
+/**
+ * عنوان الحركة: بيوصف اللي حصل، والشارة بتصنّفه بس — فمفيش كلمة مكررة بينهم.
+ * عمره ما بيرجّع مفتاح خام ولا فاضي: أي نوع مش معروف بيبقى «حركة أخرى».
+ */
 fun txTitle(l: Ledger, t: Tx): String {
     val accName = { id: String -> l.accounts.firstOrNull { it.id == id }?.name ?: "—" }
     val trustName = { id: String -> l.trusts.firstOrNull { it.id == id }?.name ?: "—" }
     val debt = l.debts.firstOrNull { it.id == t.ref }
     return when (t.type) {
         TxType.MOVE -> "من ${accName(t.acc)} إلى ${accName(t.to)}"
-        TxType.ADJ -> "تسوية رصيد" + (if (t.reason.isNotBlank()) ": " + t.reason else "")
-        TxType.TRUST_IN -> if (l.trusts.none { it.id == t.ref }) "أمانة محذوفة" else (if (t.kind == "refill") "رجّعت للأمانة: " else "استلام أمانة: ") + trustName(t.ref)
+        TxType.ADJ -> t.reason.ifBlank { "تصحيح رصيد" }
+        TxType.TRUST_IN -> if (l.trusts.none { it.id == t.ref }) "أمانة محذوفة"
+            else if (t.kind == "refill") "رجّعت لـ" + trustName(t.ref) else "استلمت من " + trustName(t.ref)
         TxType.TRUST_OUT -> if (l.trusts.none { it.id == t.ref }) "أمانة محذوفة" else when (t.kind) {
-            "return" -> "تسليم أمانة: " + trustName(t.ref)
-            "borrow" -> "سحبت من أمانة لنفسي: " + trustName(t.ref)
-            else -> "صرف من أمانة: " + trustName(t.ref)
+            "return" -> "سلّمت لـ" + trustName(t.ref)
+            "borrow" -> "سحبت من " + trustName(t.ref) + " لنفسي"
+            else -> "صرفت من " + trustName(t.ref)
         }
-        TxType.DEBT_NEW -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "سلّفت " else "استلفت من ") + debt.who.ifBlank { t.note.ifBlank { "دين" } }
-        TxType.DEBT_PAY -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "تحصيل من " else "سداد لـ ") + debt.who.ifBlank { t.note.ifBlank { "دين" } }
-        TxType.JAM_PAY -> "قسط جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
-        TxType.JAM_GET -> "قبض جمعية" + (if (t.note.isNotBlank()) ": " + t.note else "")
-        TxType.INV_OUT -> "استثمار" + (if (t.note.isNotBlank()) ": " + t.note else "")
-        TxType.INV_IN -> "بيع استثمار" + (if (t.note.isNotBlank()) ": " + t.note else "")
-        TxType.IN, TxType.OUT -> t.cat.ifBlank { t.note }.ifBlank { if (t.type == TxType.IN) "دخل" else "صرف" }
-        else -> t.cat.ifBlank { t.note }.ifBlank { "حركة" }
+        TxType.DEBT_NEW -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "سلّفت " else "استلفت من ") + debt.who.ifBlank { "حد" }
+        TxType.DEBT_PAY -> if (debt == null) "دين محذوف" else (if (debt.dir == DebtDir.FOR_ME) "تحصيل من " else "سدّدت لـ") + debt.who.ifBlank { "حد" }
+        TxType.JAM_PAY -> t.note.ifBlank { "قسط الشهر" }
+        TxType.JAM_GET -> t.note.ifBlank { "قبض" }
+        TxType.INV_OUT -> t.note.ifBlank { "شراء" }
+        TxType.INV_IN -> t.note.ifBlank { "بيع" }
+        TxType.IN -> t.cat.ifBlank { t.note }.ifBlank { "دخل" }
+        TxType.OUT -> t.cat.ifBlank { t.note }.ifBlank { "صرف" }
+        TxType.UNKNOWN -> "حركة أخرى"
     }
 }
 
-/** الشارة الصغيرة جانب الحركة (أمانة/دين/تحويل...). */
+/** الشارة: تصنيف بس، ومفيش شارة لو العنوان بيقول نفس الحكاية. */
 fun txTag(t: Tx): String = when (t.type) {
     TxType.MOVE -> "تحويل"
-    TxType.TRUST_IN -> "أمانة"
-    TxType.TRUST_OUT -> if (t.kind == "borrow") "لازم يتردّ" else "أمانة"
+    TxType.ADJ -> "تسوية"
+    TxType.TRUST_IN, TxType.TRUST_OUT -> "أمانة"
+    TxType.DEBT_NEW, TxType.DEBT_PAY -> "دين"
+    TxType.JAM_PAY, TxType.JAM_GET -> "جمعية"
+    TxType.INV_OUT, TxType.INV_IN -> "استثمار"
     else -> ""
 }
-
-fun tsOf(date: String): String = if (isDate(date)) date + "T" + java.time.LocalTime.now().withSecond(0).withNano(0).toString().take(5) else java.time.LocalDateTime.now().withSecond(0).withNano(0).toString()
-fun str(x: Any?) = x?.toString() ?: ""
-fun num(x: Any?) = WebSync.num(x)
-fun accOpts(env: Env, withOut: String?, first: String? = null): List<Pair<String, String>> =
-    (if (first != null) listOf("" to first) else emptyList()) + env.egpAccs.map { it.id to it.name } + (if (withOut != null) listOf(Actions.OUT to withOut) else emptyList())
-
-/** صفحة كاملة بعنوان وزر رجوع وقايمة قابلة للتمرير. */
-@Composable fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onBack) { Text("‹ رجوع") }; Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f)) }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
-}
-@Composable fun Kv(label: String, value: String, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(label, style = MaterialTheme.typography.bodyMedium); Text(value, style = MaterialTheme.typography.titleMedium, color = color) } }
-@Composable fun Tile(title: String, sub: String = "", trailing: String = "", onClick: (() -> Unit)? = null) {
-    val c = accentFor(title)
-    Card(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
-        Row(Modifier.padding(start = 12.dp, end = 16.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(width = 4.dp, height = 30.dp).background(c, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)))
-            Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (trailing.isNotEmpty()) Text(trailing, style = MaterialTheme.typography.titleMedium, color = c) } } }
-
-/** لون ثابت لكل عنوان: نفس الكارت بيفضل بنفس اللون في كل مرة، فالعين بتعرف المكان بسرعة. */
-@Composable fun accentFor(key: String): androidx.compose.ui.graphics.Color {
-    val palette = listOf(Ink.debt, Ink.trust, Ink.jam, Ink.goal, Ink.invest, Ink.bill, Ink.zakat, Ink.tool, Ink.income, Ink.transfer, Ink.warn, Ink.info, Ink.expense)
-    var h = 0
-    for (ch in key) h = h * 31 + ch.code
-    return palette[Math.floorMod(h, palette.size)]
-}
-@Composable fun Big(text: String, onClick: () -> Unit, tonal: Boolean = false, enabled: Boolean = true) {
-    if (tonal) FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } else Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) { Text(text) } }
-@Composable fun Note(text: String) { Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-@Composable fun Prog(frac: Double) { LinearProgressIndicator(progress = { frac.toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp)) }
-@Composable fun Seg(options: List<Pair<String, String>>, sel: String, onSel: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { (k, n) -> FilterChip(sel == k, { onSel(k) }, label = { Text(n) }) } } }
-fun pctOf(a: Double, b: Double) = if (b > 0) a / b else 0.0
-fun txLine(t: J): String { val k = mapOf("in" to "دخل", "out" to "مصروف", "move" to "تحويل", "tin" to "أمانة", "tout" to "أمانة", "dnew" to "دين", "dpay" to "دين", "jpay" to "جمعية", "jget" to "جمعية", "iout" to "استثمار", "iin" to "استثمار", "adj" to "تسوية")[str(t["t"])] ?: str(t["t"])
-    return k + " · " + fmt(num(t["amt"])) + (if (str(t["cat"]).isNotEmpty()) " · " + str(t["cat"]) else "") + (if (str(t["note"]).isNotEmpty()) " · " + str(t["note"]) else "") + " · " + str(t["ts"]).take(16).replace('T', ' ') }
 
 private val AR_MONTHS = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
 

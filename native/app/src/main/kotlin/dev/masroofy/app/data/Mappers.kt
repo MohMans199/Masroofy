@@ -10,7 +10,7 @@ fun J.json(): String = WebSync.stringify(this)
 
 // ---- لـLedger / الواجهة ----
 fun AccountEntity.toCore() = Account(id, name, AccountType.of(type), open, unit, karat, archived, pinned, ord)
-fun TxEntity.toCore(): Tx? = TxType.of(type)?.let { Tx(id, it, ts, acc, toAcc, fromAcc, amt, amt2, sg, kind, ref, cat, note, reason, egp, deleted, updatedAt) }   // نوع مجهول: يتزامن لكن مش بيدخل الحسابات
+fun TxEntity.toCore(): Tx = Tx(id, TxType.of(type) ?: TxType.UNKNOWN, ts, acc, toAcc, fromAcc, amt, amt2, sg, kind, ref, cat, note, reason, egp, deleted, updatedAt)   // نوع مجهول: يظهر «حركة أخرى» ومش بيدخل الحسابات (sign = 0)
 fun Tx.toEntity(now: Long, device: String, raw: String = "") = TxEntity(id, type.key, ts, acc, to, from, amt, amt2, sg, kind, ref, cat, note, reason, egp, deleted, if (u > 0) u else now, 1, device, raw)
 fun DebtEntity.toCore() = Debt(id, who, if (dir == "forMe") DebtDir.FOR_ME else DebtDir.ON_ME, principal, due)
 fun TrustEntity.toCore() = Trust(id, name)
@@ -38,7 +38,7 @@ fun invFromJ(j: J, now: Long, deleted: Boolean = false) = InvEntity(str(j["id"])
 // ---- من كيان إلى الموقع (J) ----
 fun AccountEntity.toJ(): J = parseRaw(raw) ?: LinkedHashMap<String, Any?>().also {
     it["id"] = id; it["name"] = name; it["type"] = type; it["unit"] = unit; it["open"] = open; if (type == "gold") it["karat"] = karat; if (archived) it["arch"] = true; if (pinned) it["pin"] = true }
-fun TxEntity.toJ(): J = parseRaw(raw) ?: TxJson.toJ(toCore() ?: Tx(id, TxType.OUT, ts, amt = amt)).also { it["t"] = type; it["u"] = updatedAt }
+fun TxEntity.toJ(): J = parseRaw(raw) ?: TxJson.toJ(toCore()).also { it["t"] = type; it["u"] = updatedAt }
 fun DebtEntity.toJ(): J = parseRaw(raw) ?: linkedMapOf("id" to id, "who" to who, "dir" to dir, "principal" to principal, "due" to due, "note" to note)
 fun TrustEntity.toJ(): J = parseRaw(raw) ?: linkedMapOf("id" to id, "name" to name)
 fun JamEntity.toJ(): J = parseRaw(raw) ?: linkedMapOf("id" to id, "name" to name)

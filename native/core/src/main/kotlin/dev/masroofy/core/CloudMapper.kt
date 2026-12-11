@@ -33,8 +33,8 @@ object CloudMapper {
         val monthKeys = docs.keys.filter { it.startsWith(p + "m-") }.sorted()
         var skipped = 0
         val txs = monthKeys.flatMap { k -> list(docs[k]!!["txs"]) }.mapNotNull { t ->
-            val type = TxType.of(str(t["t"])); val id = str(t["id"]); val amt = num(t["amt"])
-            if (type == null || id.isEmpty() || amt == null || id in tomb) { if (id !in tomb) skipped++; null }
+            val type = TxType.of(str(t["t"])) ?: TxType.UNKNOWN; val id = str(t["id"]); val amt = num(t["amt"])
+            if (id.isEmpty() || amt == null || id in tomb) { if (id !in tomb) skipped++; null }
             else Tx(id, type, str(t["ts"]), str(t["acc"]), str(t["to"]), str(t["from"]), amt, num(t["amt2"]),
                 num(t["sg"])?.toInt(), str(t["kind"]), str(t["ref"]), str(t["cat"]), str(t["note"]), str(t["reason"]), num(t["egp"]) ?: 0.0, false, (num(t["u"]) ?: 0.0).toLong())
         }.distinctBy { it.id }
