@@ -19,7 +19,8 @@ class MasroofyApp : Application() {
     override fun onCreate() {
         super.onCreate(); reg = Registry(this)
         if (isLinked) SyncScheduler.ensurePeriodic(this)
-        dev.masroofy.app.notify.Reminders.schedule(this)
+        // لو WorkManager لسه ما اتهيّأش لأي سبب، التطبيق يفتح عادي بدل ما يقع في الأولى
+        runCatching { dev.masroofy.app.notify.Reminders.schedule(this) }
     }
 
     private val boot get() = getSharedPreferences("masroofy_boot", Context.MODE_PRIVATE)
