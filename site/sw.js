@@ -2,8 +2,8 @@
    - التطبيق كله (الصفحة، الإعدادات، الأيقونات، مكتبة Firebase، الخطوط) بيتحمّل في الجهاز وقت التثبيت، وبيفتح من الجهاز فورًا من غير ما يستنى الشبكة.
    - الشبكة بتتستخدم في الخلفية بس: تحديث الملفات، فحص النسخة الجديدة (version.json)، المزامنة (Firestore ليها كاش خاص بيها).
    - النسخة الجديدة بتنزل وتستنى، وبتتفعل لما التطبيق يطلب (SKIP) أو يتقفل ويتفتح. */
-const V='masroofy-1.6.3-cd5962e08a';
-const SHELL=['./','index.html','manifest.webmanifest','firebase-config.js','version.json','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png'];
+const V='masroofy-1.6.4-d2fa2869ea';
+const SHELL=['./','index.html','manifest.webmanifest','firebase-config.js','version.json','icons/icon-192.png','icons/icon-180.png','icons/icon-512.png','icons/maskable-512.png'];
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const CDN=[FB+'firebase-app-compat.js',FB+'firebase-auth-compat.js',FB+'firebase-firestore-compat.js'];
 const FONT_CSS='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;600;700&display=swap';

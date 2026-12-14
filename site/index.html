@@ -9,6 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <title>مصروفي</title>
 <script>/* مراقب الإقلاع: لو التطبيق ما اشتغلش (نسخة بايظة/كاش بايظ) بيمسح كاش مصروفي بس (مش بياناتك) ويعيد التحميل مرة، ولو لسه مش شغال بيعرض رسالة بدل شاشة فاضية */
 (function(){var ms=window.__WD_MS||10000;setTimeout(function(){if(window.__booted)return;var again=false;try{again=!!sessionStorage.getItem('masroofy.wd');sessionStorage.setItem('masroofy.wd','1');}catch(e){}
@@ -35,7 +36,7 @@ if(again){var b=document.body;if(b&&!window.__booted)b.innerHTML='<div style="fo
   --fg:#E6EFEA;--muted:#8DA399;--accent:#3CCB9D;--accent-fg:#06241B;
   --out:#F08A73;--gold:#E2B14E;--bank:#7FB0E0;--warn:#E6B54F;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{min-height:100%}
+html,body{min-height:100%;overscroll-behavior-y:none}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
   padding-block:0 calc(var(--nav-h) + 24px);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -1115,7 +1116,13 @@ function fieldHTML(x0){
       return `<div class="field">${lbl}<select id="${id}" data-fk="${x.k}" ${x.rr?'data-rr="1"':''}>${o.map(([val,l])=>`<option value="${esc(val)}" ${val===v?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`;}
     case 'num': return `<div class="field">${lbl}<input id="${id}" class="${x.big?'amt-in':'numin'}" inputmode="decimal" ${x.rr?'data-rr="1"':''} data-fk="${x.k}" placeholder="${esc(x.ph||'')}" value="${esc(v??'')}"></div>`;
     case 'date': return `<div class="field">${lbl}<input id="${id}" type="date" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
-    case 'month': return `<div class="field">${lbl}<input id="${id}" type="month" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
+    case 'month':{
+      if(MONTH_PICK) return `<div class="field">${lbl}<input id="${id}" type="month" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
+      /* iOS وسفاري مش بيدعموا month: قائمة شهور مجمّعة بالسنة بنفس القيمة YYYY-MM */
+      const now=new Date(), cy=now.getFullYear(), cur=(v&&/^\d{4}-\d{2}$/.test(v))?v:(cy+'-'+String(now.getMonth()+1).padStart(2,'0'));
+      let grp=''; for(let y=cy-2;y<=cy+3;y++){ const os=MONTHS.map((n,i)=>{ const val=y+'-'+String(i+1).padStart(2,'0'); return `<option value="${val}" ${val===cur?'selected':''}>${n} ${y}</option>`; }).join(''); grp+=`<optgroup label="${y}">${os}</optgroup>`; }
+      return `<div class="field">${lbl}<select id="${id}" data-fk="${x.k}">${grp}</select></div>`;
+    }
     case 'datetime': return `<div class="field">${lbl}<input id="${id}" type="datetime-local" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
     case 'secret': return `<div class="field">${lbl}<input id="${id}" type="password" autocomplete="new-password" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
     case 'pass': return `<div class="field">${lbl}<input id="${id}" type="password" inputmode="numeric" maxlength="8" class="numin" data-fk="${x.k}" value="${esc(v??'')}"></div>`;
@@ -2368,8 +2375,21 @@ let authEmailOpen=false, isAdmin=false, unsubA=null, unsubP=null, unsubC=null, a
 const ACTS={};
 HOOKS.act=(a,el,v,id)=>{ const f=ACTS[a]||(typeof FACTS!=='undefined'&&FACTS[a]); if(f)f(el,v,id); };
 
+/* آيفون: تطبيق مثبّت على الشاشة الرئيسية بيختلف عن سفاري في التحميل ودخول جوجل والمنتقي
+   - التحميل بـ<a download> جوه التطبيق المثبّت مش بيعمل حاجة، فبنستخدم ورقة المشاركة.
+   - دخول جوجل بنافذة أو تحويل بيخرج من التطبيق، فبنقول له يدخل بالبريد.
+   - iOS مش بيدعم <input type=month> أصلاً، فبنرسم قائمة شهور بداله. */
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_STANDALONE=()=>{ try{ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }catch(e){ return false; } };
+const MONTH_PICK=(()=>{ try{ const i=document.createElement('input'); i.type='month'; return i.type==='month'; }catch(e){ return false; } })();
+
 dlh={save:async({filename,data})=>{
-  const blob=new Blob([data],{type:filename.endsWith('.csv')?'text/csv;charset=utf-8':'application/json'});
+  const type=filename.endsWith('.csv')?'text/csv;charset=utf-8':'application/json';
+  const blob=new Blob([data],{type});
+  /* آيفون مثبّت: ورقة المشاركة ← حفظ في «الملفات» أو درايف أو واتساب */
+  if(IS_IOS&&IS_STANDALONE()&&navigator.canShare){
+    try{ const f=new File([blob],filename,{type}); if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:filename}); return; } }catch(e){ if(e&&e.name==='AbortError')throw e; }
+  }
   const url=URL.createObjectURL(blob), a=document.createElement('a');
   a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
 }};
@@ -2516,6 +2536,13 @@ async function doGoogle(){
   /* 1) حسابات جوجل الموجودة على الجهاز (من غير كتابة الإيميل) 2) لو مش متاحة: نافذة جوجل العادية */
   try{ const cred=await gisCredential(); await fbAuth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(cred)); authBusy=false; if(authState!=='in')render(); return; }
   catch(e){ if(e&&e.code&&e.code!=='auth/cancelled-popup-request'){ authMsg=errAr(e); authBusy=false; render(); return; } }
+  /* آيفون مثبّت على الشاشة الرئيسية: النافذة والتحويل بيخرجوا من التطبيق والجلسة مش بترجع له.
+     بنوجّهه للبريد وكلمة السر — نفس الحساب ونفس البيانات. */
+  if(IS_IOS&&IS_STANDALONE()){
+    authBusy=false; authEmailOpen=true;
+    authMsg='دخول جوجل من جوه التطبيق المثبّت على آيفون محتاج تفعيل زيادة. استخدم بريدك وكلمة السر تحت — نفس الحساب ونفس البيانات.';
+    render(); return;
+  }
   const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'});
   try{ await fbAuth.signInWithPopup(p); }
   catch(e){
@@ -2584,7 +2611,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.target.id==='au-
 HOOKS.pricesExtra=()=>isAdmin?`<button class="btn sec2" data-act="pubPrices">نشر الأسعار دي لكل المستخدمين (مشرف)</button>`:'';
 HOOKS.priceHow=()=>'علشان تتحدث: دوس "تعديل" واكتب الأسعار من مصدر موثوق.'+(feed?.ts?' ولو المشرف نشر أسعار أحدث، بتتحدث عندك لوحدها.':'');
 /* ================= standalone build: real updates (service worker + version.json) ================= */
-const APP_VERSION='1.6.3', APP_BUILD='cd5962e08a', APP_BUILT='2026-12-02';
+const APP_VERSION='1.6.4', APP_BUILD='d2fa2869ea', APP_BUILT='2026-12-14';
 let swReg=null, updReady=false, updBusy=false, updLast=0, updInfo=null, updMsg='', swReloading=false, swHad=false, minVer='', annc='';
 const verCmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1; } return 0; };
 function setupSW(){
@@ -3247,7 +3274,7 @@ function vSettings(){
   const sid=ui.id;
   if(!sid){
     return phead('الإعدادات')+listCard(SET_SECTIONS.map(([k,t,s,g,r])=>`<button class="mrow" data-act="goto" data-r="${r?r[0]:'settings'}" ${r?'':`data-id="${k}"`}><span class="ico">${g}</span><span class="sp"><div style="font-weight:600">${t}</div><div class="small muted">${s}</div></span>${CHEV}</button>`))+
-    sec('جاية في المراحل الجاية',card(`<div class="small muted">أنواع مالية مخصصة من الإعدادات · الدخل المتكرر والالتزامات مع التذكيرات · إشعارات أندرويد وقت ما التطبيق مقفول. لسه مش متنفذة، وهتتضاف بعد ما نختبر المرحلة دي.</div>`));
+    sec('جاية في المراحل الجاية',card(`<div class="small muted">${['أنواع مالية مخصصة من الإعدادات','الدخل المتكرر والالتزامات مع التذكيرات'].concat(IS_IOS?[]:['إشعارات أندرويد وقت ما التطبيق مقفول']).join(' · ')}. لسه مش متنفذة، وهتتضاف بعد ما نختبر المرحلة دي.</div>`));
   }
   const S0=SET_SECTIONS.find(x=>x[0]===sid); if(!S0)return phead('الإعدادات')+empty('القسم مش موجود.');
   const opt=(k,items)=>seg(items,String(PREF[k]),'pref_'+k);
