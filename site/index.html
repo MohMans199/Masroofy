@@ -132,6 +132,8 @@ input.amt-in{font-family:var(--f-num);font-size:30px;font-weight:700;text-align:
 .btns .btn{flex:1;min-width:120px;width:auto}
 .btn.small{padding:8px 12px;font-size:13.5px;border-radius:10px;width:auto}
 .numin{font-family:var(--f-num);direction:ltr;text-align:right}
+/* آيفون: سفاري بيزوّم الصفحة لما تتلمس خانة خطها أصغر من 16px. بنكبّر خط الخانات على iOS بس؛ الخانات اللي ليها حجم خاص (زي خانة المبلغ 30px) مش بتتأثر */
+@supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px}}
 .chk{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;flex:none;background:var(--surface)}
 .chk[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .chk svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -2484,6 +2486,12 @@ function adoptLocal(id){
 /* ---------- auth screen ---------- */
 const LOGO='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><rect x="14" y="20" width="36" height="26" rx="6" fill="none" stroke="var(--accent-fg)" stroke-width="3.5"/><path d="M14 28h36" stroke="var(--accent-fg)" stroke-width="3.5"/><circle cx="41" cy="37" r="2.6" fill="var(--accent-fg)"/></svg>';
 const GLOGO='<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+/* آيفون: إرشاد التثبيت على الشاشة الرئيسية. بيظهر في سفاري بس (مش جوه التطبيق المثبّت)، وبيتقفل نهائي بزرار «تمام» */
+function iosInstallCard(){
+  try{ if(localStorage.getItem('masroofy.iosInstall')==='1')return ''; }catch(e){}
+  if(!IS_IOS||IS_STANDALONE())return '';
+  return `<div class="card" style="background:var(--surface2);display:flex;gap:10px;align-items:flex-start;text-align:start"><div style="flex:1;min-width:0"><b>ثبّت التطبيق على الآيفون</b><div class="muted small" style="margin-top:4px">دوس زرار المشاركة في سفاري (المربع اللي فوقه سهم) واختار «إضافة إلى الشاشة الرئيسية». بعدها بيفتح من الأيقونة زي أي تطبيق، وبيشتغل من غير إنترنت.</div></div><button class="chip" data-act="iosInstallOff">تمام</button></div>`;
+}
 function authView(){
   if(!FB_SDK||!FB_CFG_OK){
     const sdkProblem=FB_CFG_OK&&!FB_SDK;
@@ -2494,6 +2502,7 @@ function authView(){
   const su=authMode==='signup', dis=authBusy?'disabled':'';
   return `<div class="auth"><div class="auth-in"><div class="hero-auth">${LOGO}<h1>مصروفي</h1><p>كل جنيه معاك وعليك ولك، في مكان واحد.</p></div>
   <ul class="feat"><li>فلوسك مفصولة عن الأمانات والديون، فتعرف تملك كام فعلًا</li><li>جمعياتك وأقساطك بمواعيدها وتنبيهاتها</li><li>بياناتك على حسابك وبتشتغل من غير إنترنت</li></ul>
+  ${iosInstallCard()}
   <button class="btn gbtn big" data-act="authGoogle" ${dis}>${GLOGO}<span>${authBusy?'لحظة...':'الدخول بحساب جوجل'}</span></button>
   ${authMsg&&!authEmailOpen?`<div class="note" role="alert" style="color:var(--out);text-align:start">${esc(authMsg)}</div>`:''}
   ${authEmailOpen?'':`<button class="chip" data-act="authEmailOpen">أو الدخول بالبريد وكلمة السر</button>`}
@@ -2540,7 +2549,7 @@ async function doGoogle(){
      بنوجّهه للبريد وكلمة السر — نفس الحساب ونفس البيانات. */
   if(IS_IOS&&IS_STANDALONE()){
     authBusy=false; authEmailOpen=true;
-    authMsg='دخول جوجل من جوه التطبيق المثبّت على آيفون محتاج تفعيل زيادة. استخدم بريدك وكلمة السر تحت — نفس الحساب ونفس البيانات.';
+    authMsg='دخول جوجل من جوه التطبيق المثبّت على آيفون محتاج تفعيل زيادة من صاحب التطبيق. لحد ما يتفعّل: افتح نفس الرابط في سفاري (مش من الأيقونة المثبّتة) وسجّل بجوجل من هناك. ولو حسابك أصلاً بالبريد وكلمة السر، كمّل من تحت عادي.';
     render(); return;
   }
   const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'});
@@ -2598,6 +2607,7 @@ Object.assign(ACTS,{
   authEmailOpen:()=>{authEmailOpen=true;render();},
   authMode:(el,v)=>{authEm=($('#au-em')?.value||authEm).trim();authMode=v;authMsg='';authInfo='';render();},
   authEmail:()=>doEmail(), authGoogle:()=>doGoogle(), authReset:()=>doReset(), startLocal:()=>startLocal(),
+  iosInstallOff:()=>{ try{localStorage.setItem('masroofy.iosInstall','1');}catch(e){} render(); },
   signOut:()=>signOutAll(),
   linkAccount:()=>{ adoptNext=true; authState='out'; LSNS=''; resetState(); authMsg=''; authInfo='سجّل دخول أو أنشئ حساب، وبياناتك اللي على الجهاز هتتنقل له.'; try{localStorage.removeItem('masroofy.localmode');}catch(e){} render(); },
   verifyEmail:async()=>{ try{await authUser.sendEmailVerification();toast('بعتنا رابط التفعيل لبريدك');}catch(e){toast(errAr(e)||'تعذر الإرسال');} },
@@ -2611,7 +2621,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.target.id==='au-
 HOOKS.pricesExtra=()=>isAdmin?`<button class="btn sec2" data-act="pubPrices">نشر الأسعار دي لكل المستخدمين (مشرف)</button>`:'';
 HOOKS.priceHow=()=>'علشان تتحدث: دوس "تعديل" واكتب الأسعار من مصدر موثوق.'+(feed?.ts?' ولو المشرف نشر أسعار أحدث، بتتحدث عندك لوحدها.':'');
 /* ================= standalone build: real updates (service worker + version.json) ================= */
-const APP_VERSION='1.6.4', APP_BUILD='d2fa2869ea', APP_BUILT='2026-12-14';
+const APP_VERSION='1.6.5', APP_BUILD='b732372ec1', APP_BUILT='2026-12-14';
 let swReg=null, updReady=false, updBusy=false, updLast=0, updInfo=null, updMsg='', swReloading=false, swHad=false, minVer='', annc='';
 const verCmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1; } return 0; };
 function setupSW(){
@@ -3347,7 +3357,7 @@ function moreListHTML(){
 }
 function vMore(){
   const nc=openConf().length;
-  return head('المزيد')+(nc?`<button class="banner" data-act="goto" data-r="conflicts"><span class="sp">${nc} تعارض بين الأجهزة محتاج قرارك</span>${CHEV}</button>`:'')+
+  return head('المزيد')+iosInstallCard()+(nc?`<button class="banner" data-act="goto" data-r="conflicts"><span class="sp">${nc} تعارض بين الأجهزة محتاج قرارك</span>${CHEV}</button>`:'')+
     `<input id="mq" data-qk="mq" type="search" aria-label="بحث في الوظايف" placeholder="ابحث عن أي وظيفة (زكاة، نسخ احتياطي، ميزانية...)" value="${esc(ui.mq||'')}"><div id="mq-list" class="page">${moreListHTML()}</div>`;
 }
 QLISTS.mq=()=>moreListHTML();
