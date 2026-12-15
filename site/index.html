@@ -886,6 +886,15 @@ function trustStats(tr){
 const trustSettled=tr=>{const s=trustStats(tr);return s.rec>0&&s.left<=0.5&&s.borrowed<=0.5;};
 const trustArchived=tr=>!!tr.closed||trustSettled(tr);
 const trustClosedAt=tr=>{let m='';for(const t of S.txs){if(t.ref===tr.id&&t.ts>m)m=t.ts;}return m;};
+/* قاعدة الـ٣٠ يوم: البند اللي خلص بيفضل في الأرشيف ٣٠ يوم من تاريخ إقفاله، وبعدها بيختفي من العرض الافتراضي.
+   الاختفاء من العرض بس — البيانات والأرقام محفوظة وبتتحسب في التقارير والإجماليات. مفيش أي حذف. */
+const ARCH_DAYS=30;
+const closedAtOf=ref=>{ let m=''; for(const t of S.txs){ if(t.ref===ref&&t.ts>m)m=t.ts; } return m; };
+const archRecent=ts=>{ if(!ts)return true; const d=new Date(String(ts).length>10?ts:ts+'T12:00').getTime(); return !isFinite(d)?true:(Date.now()-d)<=ARCH_DAYS*864e5; };
+const shortDate=ts=>{ if(!ts)return ''; const d=new Date(String(ts).length>10?ts:ts+'T12:00'); return isNaN(d)?'':d.getDate()+' '+MONTHS[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''); };
+const archBlock=(label,recent,old,rowFn)=>{ if(!recent.length&&!old.length)return '';
+  const show=PREF.oldArch?recent.concat(old):recent;
+  return sec(show.length?`${label} · ${show.length}`:label,(show.length?listCard(show.map(rowFn)):'')+(old.length?`<button class="chip" data-act="toggleOldArch">${PREF.oldArch?'اخفي الأرشيف القديم':'اعرض الأرشيف القديم ('+old.length+')'}</button>`:'')+`<div class="note">دي حاجات خلصت واتقفلت. بتفضل هنا ${ARCH_DAYS} يوم من تاريخ الإقفال وبعدها بتختفي من العرض — بياناتها لسه محفوظة وبتتحسب في التقارير والإجماليات.</div>`); };
 const trustLeftTotal=()=>S.trusts.reduce((s,tr)=>s+Math.max(0,trustStats(tr).left),0);
 const trustAsideTotal=()=>S.trusts.reduce((s,tr)=>s+trustStats(tr).aside,0);
 const trustBorrowedTotal=()=>S.trusts.reduce((s,tr)=>s+trustStats(tr).borrowed,0);
@@ -1492,7 +1501,9 @@ function vTrusts(){
     <div class="small muted">صاحب المال: ${esc(tr.owner||'—')}${tr.purpose?' · '+esc(tr.purpose):''}</div>
     <div class="prog"><i style="width:${Math.min(100,p)}%"></i></div>
     <div class="small muted">استلمت ${fmt(s.rec)} · صرفت ${fmt(s.spent)} · سلّمت ${fmt(s.ret)}</div>${s.borrowed>0.5?`<div class="small outc">سحبت ${fmt(s.borrowed)} لنفسك ولازم ترجّعهم</div>`:''}</button>`; };
-  const act=T.filter(tr=>!trustArchived(tr)), arch=T.filter(tr=>trustArchived(tr)).sort((a,b)=>(trustClosedAt(b)||'').localeCompare(trustClosedAt(a)||''));
+  const act=T.filter(tr=>!trustArchived(tr));
+  const archAll=T.filter(tr=>trustArchived(tr)).sort((a,b)=>(trustClosedAt(b)||'').localeCompare(trustClosedAt(a)||''));
+  const arch=archAll.filter(tr=>archRecent(trustClosedAt(tr))), archOld=archAll.filter(tr=>!archRecent(trustClosedAt(tr)));
   const archRow=tr=>{ const s=trustStats(tr), d=trustClosedAt(tr), dt=d?new Date(d.length>10?d:d+'T12:00'):null;
     const when=dt?(dt.getDate()+' '+MONTHS[dt.getMonth()]+(dt.getFullYear()!==new Date().getFullYear()?' '+dt.getFullYear():'')):'';
     return `<button class="mrow" data-act="goto" data-r="trust" data-id="${tr.id}" style="flex-direction:column;align-items:stretch;gap:6px">
@@ -1511,7 +1522,7 @@ function vTrusts(){
   <div class="small muted">استلمت ${fmt(all.rec)} · اتصرف وسُلِّم ${fmt(all.out)}</div></div>
   <div class="note">الفلوس دي مش من ملكك، فمش بتدخل في إجمالي أموالك ولا في دخلك ومصروفك. وهي بتتسجل "معايا" مش في أي حساب، إلا لو اخترت حساب.</div>
   ${seg([['owner','حسب صاحب المال'],['purpose','حسب الغرض']],ui.tg,'tg')}${body}
-  ${arch.length?sec(`أرشيف الأمانات · ${arch.length}`,listCard(arch.map(archRow))+`<div class="note">دي أمانات خلصت واتسددت وخرجت من القايمة. مفيش حاجة اتمسحت — سجلها لسه موجود في «الحركات» كسجل عادي.</div>`):''}
+  ${archBlock('أرشيف الأمانات',arch,archOld,archRow)}
   <button class="btn" data-act="newTrust">+ أمانة جديدة</button>`;
 }
 function vTrust(){
@@ -1539,11 +1550,16 @@ function vDebts(){
   const row=d=>{ const s=debtStats(d), done=s.left<=0.5;
     return `<button class="mrow" data-act="goto" data-r="debt" data-id="${d.id}"><span class="sp"><div style="font-weight:600">${esc(d.who)} ${done?'<span class="tag ok">اتسدد</span>':''}</div>
     <div class="small muted">${d.due?'الميعاد '+d.due+' · ':''}الأصل ${fmt(d.principal)} · اتسدد ${fmt(s.paid)}</div></span><b class="num ${dir==='forMe'?'in':'outc'}">${fmt(s.left)} ج</b></button>`; };
-  const act=L.filter(d=>debtStats(d).left>0.5), done=L.filter(d=>debtStats(d).left<=0.5);
+  const act=L.filter(d=>debtStats(d).left>0.5), doneAll=L.filter(d=>debtStats(d).left<=0.5);
+  const done=doneAll.filter(d=>archRecent(closedAtOf(d.id))), doneOld=doneAll.filter(d=>!archRecent(closedAtOf(d.id)));
+  const doneRow=d=>{ const st=debtStats(d), when=shortDate(closedAtOf(d.id));
+    return `<button class="mrow" data-act="goto" data-r="debt" data-id="${d.id}" style="flex-direction:column;align-items:stretch;gap:6px">
+    <div class="row"><span class="sp" style="font-weight:600">${esc(d.who)} <span class="tag ok">اتسدد</span></span><b class="num muted">0 ج</b></div>
+    <div class="small muted">الأصل ${fmt(d.principal)} · اتسدد ${fmt(st.paid)}${when?' · قفل '+when:''}</div></button>`; };
   return phead('الديون')+seg([['forMe','ليا عند الناس'],['onMe','عليّا للناس']],dir,'dtab')+
   card(`<div class="muted small">${dir==='forMe'?'إجمالي اللي ليك':'إجمالي اللي عليك'}</div><div class="big num" style="font-size:28px;font-weight:700">${fmt(tot)} ج</div>`)+
-  (act.length?listCard(act.map(row)):empty(dir==='forMe'?'مفيش حد عليه فلوس ليك.':'مفيش ديون عليك.'))+
-  (done.length?sec('اتسددت',listCard(done.map(row))):'')+
+  (act.length?listCard(act.map(row)):empty(dir==='forMe'?'مفيش ديون ليك عند حد.':'مفيش ديون عليك لحد.'))+
+  archBlock('أرشيف الديون',done,doneOld,doneRow)+
   `<button class="btn" data-act="newDebt">+ ${dir==='forMe'?'سلّفت حد':'استلفت من حد'}</button>`;
 }
 function vDebt(){
@@ -1566,7 +1582,13 @@ function vJams(){
     <div class="small muted">دفعت ${s.np} من ${j.months} · ${s.received?'قبضت':'هتقبض '+fmt(s.payout)+' ج يوم '+isoDate(jamPayoutDate(j))}${nx&&s.np<j.months?' · القسط الجاي '+dayLbl(nx):''}</div></button>`; };
   const tot=S.jams.reduce((s,j)=>s+jamStats(j).paid,0), rem=S.jams.reduce((s,j)=>s+jamStats(j).leftToPay,0);
   return phead('الجمعيات')+(S.jams.length?card(`<div class="cols3"><div><span class="muted small">دفعت</span><b>${fmt(tot)}</b></div><div><span class="muted small">فاضل أدفع</span><b>${fmt(rem)}</b></div><div><span class="muted small">جمعيات</span><b>${S.jams.length}</b></div></div>`):'')+
-  (S.jams.length?listCard(S.jams.map(row)):empty('مفيش جمعيات. ضيف جمعيتك: القسط الشهري، عدد الشهور، وشهر قبضك.'))+
+  (()=>{ const finAll=S.jams.filter(j=>{const s=jamStats(j);return s.leftToPay<=0.5&&s.received;}), act=S.jams.filter(j=>!finAll.includes(j));
+    const fin=finAll.filter(j=>archRecent(closedAtOf(j.id))), finOld=finAll.filter(j=>!archRecent(closedAtOf(j.id)));
+    const doneRow=j=>{ const s=jamStats(j), when=shortDate(closedAtOf(j.id));
+      return `<button class="mrow" data-act="goto" data-r="jam" data-id="${j.id}" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div class="row"><span class="sp" style="font-weight:600">${esc(j.name)} <span class="tag ok">خلصت</span></span><b class="num muted">0 ج</b></div>
+      <div class="small muted">دفعت ${fmt(s.paid)} · قبضت ${fmt(s.got)}${when?' · قفل '+when:''}</div></button>`; };
+    return (act.length?listCard(act.map(row)):empty('مفيش جمعيات شغالة. ضيف جمعيتك: القسط الشهري، عدد الشهور، وشهر قبضك.'))+archBlock('أرشيف الجمعيات',fin,finOld,doneRow); })()+
   `<div class="note">قبل ما تقبض، اللي دفعته بيتحسب أصل ليك. وبعد ما تقبض، باقي الأقساط بتتحسب التزام عليك، فإجمالي أموالك مبيتخبطش.</div><button class="btn" data-act="newJam">+ جمعية جديدة</button>`;
 }
 function vJam(){
@@ -1592,7 +1614,13 @@ function vBills(){
   const row=b=>{ const n=billNext(b); const lbl=n?dayLbl(n.date):'خلّصت';
     return `<div class="tx"><span class="sp"><div style="font-weight:600">${esc(b.name)}</div><div class="small muted">كل شهر يوم ${b.day} · ${fmt(b.amt)} ج${b.months?' · '+b.months+' شهر':''} · ${lbl}</div></span>
     ${n?`<button class="btn small" data-act="billPay" data-id="${b.id}">دفعت</button>`:''}<button class="chip" data-act="editBill" data-id="${b.id}">تعديل</button></div>`; };
-  return phead('الأقساط والفواتير')+(S.bills.length?listCard(S.bills.map(row)):empty('مفيش أقساط. ضيف قسط أو فاتورة شهرية وهنفكرك بالميعاد.'))+
+  const act=S.bills.filter(b=>!!billNext(b)), finAll=S.bills.filter(b=>!billNext(b));
+  const billClosed=b=>closedAtOf(b.id)||(b.months?isoDate(monthDate(b.start||nowISO().slice(0,7),(+b.months||1)-1,b.day)):'');
+  const fin=finAll.filter(b=>archRecent(billClosed(b))), finOld=finAll.filter(b=>!archRecent(billClosed(b)));
+  const doneRow=b=>`<button class="mrow" data-act="editBill" data-id="${b.id}" style="flex-direction:column;align-items:stretch;gap:6px">
+    <div class="row"><span class="sp" style="font-weight:600">${esc(b.name)} <span class="tag ok">خلصت</span></span><b class="num muted">0 ج</b></div>
+    <div class="small muted">${fmt(b.amt)} ج · يوم ${b.day} كل شهر${b.months?' · '+b.months+' شهر':''}${billClosed(b)?' · قفل '+shortDate(billClosed(b)):''}</div></button>`;
+  return phead('الأقساط والفواتير')+(act.length?listCard(act.map(row)):empty('مفيش أقساط مستحقة. ضيف قسط أو فاتورة شهرية وهنفكرك بالميعاد.'))+archBlock('أرشيف الأقساط',fin,finOld,doneRow)+
   `<div class="note">لما تدوس "دفعت" بيتسجل مصروف تلقائي في بند الأقساط أو الفواتير، وبيتحسب الشهر ده مدفوع.</div><button class="btn" data-act="newBill">+ قسط أو فاتورة جديدة</button>`;
 }
 function goalStats(g){ const saved=g.adds.reduce((s,a)=>s+a.amt,0), left=Math.max(0,g.target-saved);
@@ -1604,7 +1632,15 @@ function vGoals(){
     <div class="prog"><i style="width:${Math.min(100,pct(s.saved,g.target))}%"></i></div>
     <div class="small muted">${s.left<=0?'وصلت للهدف':`فاضل ${fmt(s.left)} ج${s.need?` · محتاج توفر ${fmt(s.need)} ج في الشهر لحد ${g.deadline}`:''}`}</div>
     <div class="btns"><button class="btn small" data-act="goalAdd" data-id="${g.id}">+ ضيف مبلغ</button><button class="chip" data-act="editGoal" data-id="${g.id}">تعديل</button></div></div>`; };
-  return phead('أهداف الادخار')+(S.goals.length?S.goals.map(row).join(''):empty('مفيش أهداف. اكتب هدف (لابتوب، سفر، طوارئ) والمبلغ والتاريخ.'))+
+  const reached=g=>goalStats(g).left<=0.5;
+  const goalClosed=g=>{ const adds=(g.adds||[]).slice().sort((a,b)=>String(a.ts).localeCompare(String(b.ts))); let t=0; for(const a of adds){ t+=a.amt; if(t>=g.target)return a.ts; } return adds.length?adds[adds.length-1].ts:''; };
+  const gAct=S.goals.filter(g=>!reached(g)), gFinAll=S.goals.filter(reached);
+  const gFin=gFinAll.filter(g=>archRecent(goalClosed(g))), gFinOld=gFinAll.filter(g=>!archRecent(goalClosed(g)));
+  const goalDoneRow=g=>{ const s=goalStats(g), when=shortDate(goalClosed(g));
+    return `<button class="mrow" data-act="editGoal" data-id="${g.id}" style="flex-direction:column;align-items:stretch;gap:6px">
+    <div class="row"><span class="sp" style="font-weight:600">${esc(g.name)} <span class="tag ok">اتحقق</span></span><b class="num muted">${fmt(s.saved)}</b></div>
+    <div class="small muted">الهدف ${fmt(g.target)}${when?' · قفل '+when:''}</div></button>`; };
+  return phead('أهداف الادخار')+(gAct.length?gAct.map(row).join(''):empty('مفيش أهداف شغالة. اكتب هدف (لابتوب، سفر، طوارئ) والمبلغ والتاريخ.'))+archBlock('أرشيف الأهداف',gFin,gFinOld,goalDoneRow)+
   `<div class="note">المبالغ اللي بتضيفها للهدف تخصيص على الورق، والفلوس نفسها فاضلة في حساباتك. فمفيش حاجة بتتخصم من أرصدتك.</div><button class="btn" data-act="newGoal">+ هدف جديد</button>`;
 }
 Object.assign(VIEWS,{more:vMore,trusts:vTrusts,trust:vTrust,debts:vDebts,debt:vDebt,jams:vJams,jam:vJam,bills:vBills,goals:vGoals});
@@ -1640,7 +1676,7 @@ function vInvest(){
   return phead('الاستثمار والأسعار',`<button class="chip" data-act="goto" data-r="prices">الأسعار</button>`)+
   sec('توزيع أصولك',card(al.length?al.map(x=>`<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px"><div class="row"><span class="sp">${x.n}</span><span class="num">${fmt(x.v)}</span><span class="muted small num" style="width:38px;text-align:left">${Math.round(x.p*100)}%</span></div><div class="bar"><i style="width:${Math.round(x.p*100)}%"></i></div></div>`).join(''):'<div class="muted small">ضيف حساباتك علشان يظهر التوزيع.</div>'))+
   sec(`استثماراتك${act.length?` · ${fmt(val)} ج (${val>=cost?'+':''}${fmt(val-cost)})`:''}`,(act.length?listCard(act.map(invRow)):empty('مفيش استثمارات مسجلة. سجّل شهادة أو سهم أو أي حاجة اشتريتها علشان تتابع ربحها.'))+`<button class="btn" data-act="newInv">+ استثمار جديد</button>`)+
-  (sold.length?sec('اتباعت',listCard(sold.map(invRow))):'')+
+  archBlock('أرشيف الاستثمارات (اتباعت)',sold.filter(i=>archRecent(closedAtOf(i.id)||i.vts||'')),sold.filter(i=>!archRecent(closedAtOf(i.id)||i.vts||'')),invRow)+
   (fxs.length?sec('ذهبك وعملاتك',listCard(fxs.map(a=>accRow(a)))):'')+
   sec('قارن بين البدائل',cmpHTML())+
   sec('أفكار وإرشادات لوضعك',insightsHTML(adviceList()));
@@ -2632,6 +2668,7 @@ Object.assign(ACTS,{
   authEmail:()=>doEmail(), authGoogle:()=>doGoogle(), authReset:()=>doReset(), startLocal:()=>startLocal(),
   iosInstallOff:()=>{ try{localStorage.setItem('masroofy.iosInstall','1');}catch(e){} render(); },
   signOut:()=>signOutAll(),
+  toggleOldArch:()=>{ PREF.oldArch=!PREF.oldArch; savePref(); render(); },
   linkAccount:()=>{ adoptNext=true; authState='out'; LSNS=''; resetState(); authMsg=''; authInfo='سجّل دخول أو أنشئ حساب، وبياناتك اللي على الجهاز هتتنقل له.'; try{localStorage.removeItem('masroofy.localmode');}catch(e){} render(); },
   verifyEmail:async()=>{ try{await authUser.sendEmailVerification();toast('بعتنا رابط التفعيل لبريدك');}catch(e){toast(errAr(e)||'تعذر الإرسال');} },
   pubPrices:async()=>{
@@ -2644,7 +2681,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.target.id==='au-
 HOOKS.pricesExtra=()=>isAdmin?`<button class="btn sec2" data-act="pubPrices">نشر الأسعار دي لكل المستخدمين (مشرف)</button>`:'';
 HOOKS.priceHow=()=>'علشان تتحدث: دوس "تعديل" واكتب الأسعار من مصدر موثوق.'+(feed?.ts?' ولو المشرف نشر أسعار أحدث، بتتحدث عندك لوحدها.':'');
 /* ================= standalone build: real updates (service worker + version.json) ================= */
-const APP_VERSION='1.6.6', APP_BUILD='d6461d4a82', APP_BUILT='2026-12-15';
+const APP_VERSION='1.6.7', APP_BUILD='b54d3200ef', APP_BUILT='2026-12-15';
 let swReg=null, updReady=false, updBusy=false, updLast=0, updInfo=null, updMsg='', swReloading=false, swHad=false, minVer='', annc='';
 /* مصدر التحديثات هو جيت هاب (المستودع)، والموقع نفسه خط تاني للاحتياط */
 const GH_UPD='https://raw.githubusercontent.com/MohMans199/Masroofy/main/site/version.json';
