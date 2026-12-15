@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:23:31" hostname="runnervm5g69j" time="5.575">
+<testsuite name="dev.masroofy.app.ui.SettingsPreviewTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T17:13:39" hostname="runnervm5g69j" time="5.578">
   <properties/>
-  <testcase name="settingsGroup" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.359"/>
-  <testcase name="ops" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.205"/>
-  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.961"/>
-  <testcase name="settingsOpen" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.043"/>
-  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.005"/>
+  <testcase name="settingsGroup" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.389"/>
+  <testcase name="ops" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.222"/>
+  <testcase name="tools" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.967"/>
+  <testcase name="settingsOpen" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="1.072"/>
+  <testcase name="settings" classname="dev.masroofy.app.ui.SettingsPreviewTest" time="0.927"/>
   <system-out><![CDATA[PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/settings-group.png 1080x2400
 PREVIEW_PIXELS settings-group 6480
 PREVIEW_OK /home/runner/work/Masroofy/Masroofy/native/app/build/ui-preview/ops.png 1080x1700
