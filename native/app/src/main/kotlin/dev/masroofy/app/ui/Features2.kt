@@ -192,40 +192,71 @@ import java.time.LocalDate
     var info by remember { mutableStateOf<Updater.Info?>(null) }; var msg by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf("idle") }; var prog by remember { mutableIntStateOf(0) }
     var err by remember { mutableStateOf("") }; var apk by remember { mutableStateOf<java.io.File?>(null) }
-    fun check() { busy = true; env.scope.launch { Updater.check().onSuccess { info = it; msg = if (it == null) "أنت على آخر نسخة" else "" }.onFailure { msg = "تعذر الفحص (محتاج نت): " + (it.message ?: "") }; busy = false } }
+    fun check() {
+        busy = true
+        env.scope.launch {
+            Updater.check()
+                .onSuccess { info = it; msg = if (it == null) "أنت على آخر نسخة" else "" }
+                .onFailure { msg = "تعذر الفحص (محتاج نت): " + (it.message ?: "") }
+            busy = false
+        }
+    }
+    /* فتح مثبّت أندرويد على الملف اللي نزّلناه */
+    fun openInstaller() {
+        val f = apk ?: return
+        val r = runCatching { dev.masroofy.app.ApkUpdate.install(env.act, f) }
+        r.onFailure { phase = "error"; err = "نزّلنا الملف بس المثبّت مفتحش: " + (it.message ?: "") }
+    }
+    /* تنزيل التحديث جوه التطبيق، وبعد ما يخلص بيفتح المثبّت */
+    fun startUpdate(u: Updater.Info) {
+        err = ""
+        if (!dev.masroofy.app.ApkUpdate.canInstall(env.act)) {
+            dev.masroofy.app.ApkUpdate.openInstallPermission(env.act)
+            err = "سماح مرة واحدة: فعّل «تثبيت تطبيقات مجهولة» لمصروفي في الشاشة اللي فتحت، وارجع دوس «نزّل وثبّت» تاني."
+            return
+        }
+        phase = "downloading"; prog = 0
+        env.scope.launch {
+            val r = runCatching {
+                dev.masroofy.app.ApkUpdate.download(env.act, u.apkUrl, u.versionCode) { p -> env.act.runOnUiThread { prog = p } }
+            }
+            r.onSuccess { f -> apk = f; phase = "ready"; openInstaller() }
+            r.onFailure { e -> phase = "error"; err = "التنزيل فشل: " + (e.message ?: "جرّب تاني") }
+        }
+    }
     LaunchedEffect(Unit) { if (Updater.enabled) check() }
     Page("تحديث التطبيق", onBack) {
         item { Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Kv("النسخة الحالية", dev.masroofy.app.BuildConfig.VERSION_NAME); Kv("رقم النسخة", dev.masroofy.app.BuildConfig.VERSION_CODE.toString()) } } }
         if (!Updater.enabled) item { Note("فحص التحديث مش متفعّل في البناء ده: اكتب رابط موقعك في version.properties (siteUrl) وابنِ تاني. شوف AUTO-DEPLOY.md.") }
         item { Big("تحقق من وجود تحديث", { check() }, enabled = Updater.enabled && !busy) }
         if (msg.isNotEmpty()) item { Note(msg) }
-        info?.let { u -> item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("في نسخة جديدة: ${u.versionName}", style = MaterialTheme.typography.titleMedium); if (u.notes.isNotBlank()) Text(u.notes)
-            /* التحديث من جوه التطبيق: بننزّل الـAPK وبنفتح المثبّت — مفيش لينكات ولا اختيار ملف */
-            fun go() {
-                err = ""
-                if (!dev.masroofy.app.ApkUpdate.canInstall(env.act)) {
-                    dev.masroofy.app.ApkUpdate.openInstallPermission(env.act)
-                    err = "سماح مرة واحدة: فعّل «تثبيت تطبيقات مجهولة» لمصروفي في الشاشة اللي فتحت، وارجع دوس «نزّل وثبّت» تاني."
-                    return
-                }
-                phase = "downloading"; prog = 0
-                env.scope.launch {
-                    runCatching { dev.masroofy.app.ApkUpdate.download(env.act, u.apkUrl, u.versionCode) { p -> env.act.runOnUiThread { prog = p } } }
-                        .onSuccess { f -> apk = f; phase = "ready"; runCatching { dev.masroofy.app.ApkUpdate.install(env.act, f) }.onFailure { phase = "error"; err = "نزّلنا الملف بس المثبّت مفتحش: " + (it.message ?: "") } }
-                        .onFailure { phase = "error"; err = "التنزيل فشل: " + (it.message ?: "جرّب تاني") }
+        info?.let { u ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("في نسخة جديدة: " + u.versionName, style = MaterialTheme.typography.titleMedium)
+                        if (u.notes.isNotBlank()) Text(u.notes)
+                        when (phase) {
+                            "downloading" -> {
+                                LinearProgressIndicator(progress = { prog / 100f }, modifier = Modifier.fillMaxWidth())
+                                Text("بنزّل التحديث… " + prog + "%")
+                            }
+                            "ready" -> Button(onClick = { openInstaller() }, modifier = Modifier.fillMaxWidth()) { Text("ثبّت النسخة الجديدة") }
+                            else -> Button(onClick = { startUpdate(u) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("نزّل وثبّت دلوقتي") }
+                        }
+                        if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(
+                            onClick = { env.act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl))) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("أو نزّله من المتصفح") }
+                        Note("بيتثبّت فوق النسخة الحالية وبياناتك بتفضل زي ما هي (نفس التوقيع).")
+                    }
                 }
             }
-            when (phase) {
-                "downloading" -> { LinearProgressIndicator(progress = { prog / 100f }, modifier = Modifier.fillMaxWidth()); Text("بنزّل التحديث… $prog%") }
-                "ready" -> Button({ apk?.let { f -> runCatching { dev.masroofy.app.ApkUpdate.install(env.act, f) }.onFailure { err = "المثبّت مفتحش: " + (it.message ?: "") } } } }, Modifier.fillMaxWidth()) { Text("ثبّت النسخة الجديدة") }
-                else -> Button({ go() }, Modifier.fillMaxWidth(), enabled = !busy) { Text("نزّل وثبّت دلوقتي") }
-            }
-            if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error)
-            OutlinedButton({ env.act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl))) }, Modifier.fillMaxWidth()) { Text("أو نزّله من المتصفح") }
-            Note("بيتثبّت فوق النسخة الحالية وبياناتك بتفضل زي ما هي (نفس التوقيع).") } } } }
+        }
     }
 }
+
 // ============================ الراتب والتذكيرات ============================
 @Composable fun SalaryScreen(env: Env, onBack: () -> Unit) {
     val st = env.settings; var edit by remember { mutableStateOf(false) }
