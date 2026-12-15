@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- مكان ملف التحديث اللي التطبيق بينزّله قبل ما يفتح المثبّت -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>
