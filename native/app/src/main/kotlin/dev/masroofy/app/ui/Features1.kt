@@ -11,22 +11,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.masroofy.core.*
 import java.time.LocalDate
+import androidx.compose.foundation.lazy.LazyListScope
+
+// ============================ الأرشيف (قاعدة الـ30 يوم) ============================
+/** المقفول في آخر 30 يوم ظاهر، والأقدم بيتفتح بزرار. عرض بس — مفيش أي مسح للبيانات. */
+private fun LazyListScope.archiveBlock(label: String, recent: List<Map<String, Any?>>, old: List<Map<String, Any?>>,
+                                       showOld: Boolean, onToggle: () -> Unit, row: @Composable (Map<String, Any?>) -> Unit) {
+    if (recent.isEmpty() && old.isEmpty()) return
+    val show = if (showOld) recent + old else recent
+    item { Text(if (show.isEmpty()) label else "$label · ${show.size}", style = MaterialTheme.typography.titleMedium) }
+    items(show, key = { "arch-" + str(it["id"]) }) { row(it) }
+    if (old.isNotEmpty()) item { OutlinedButton({ onToggle() }) { Text(if (showOld) "اخفي الأرشيف القديم" else "اعرض الأرشيف القديم (${old.size})") } }
+    item { Note("دي حاجات خلصت واتقفلت. بتفضل هنا ${Items.ARCH_DAYS} يوم من تاريخ الإقفال وبعدها بتختفي من العرض — بياناتها لسه محفوظة وبتتحسب في التقارير والإجماليات.") }
+}
+/** يقسم المقفولين لـ(حديث، أقدم من 30 يوم) بترتيب تاريخ الإقفال. */
+private fun archSplit(list: List<Map<String, Any?>>, today: LocalDate, closed: (Map<String, Any?>) -> String): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>> {
+    val sorted = list.sortedByDescending { closed(it) }
+    return sorted.filter { Items.archRecent(closed(it), today) } to sorted.filter { !Items.archRecent(closed(it), today) }
+}
 
 // ============================ الديون ============================
 @Composable fun DebtsScreen(env: Env, onBack: () -> Unit) {
     val debts by env.repo.debtItems.collectAsStateWithLifecycle(initialValue = emptyList())
     var dir by remember { mutableStateOf("forMe") }; var open by remember { mutableStateOf<String?>(null) }
     var form by remember { mutableStateOf<String?>(null) }   // "new" | "edit" | "pay"
+    var showOld by remember { mutableStateOf(false) }
     val cur = debts.firstOrNull { it["id"] == open }
     if (open != null && cur == null) open = null
     if (cur == null) {
-        val list = debts.filter { it["dir"] == dir }; val act = list.filter { env.debtLeft(it) > 0.5 }; val done = list.filter { env.debtLeft(it) <= 0.5 }
+        val list = debts.filter { it["dir"] == dir }; val act = list.filter { env.debtLeft(it) > 0.5 }
+        val (done, doneOld) = archSplit(list.filter { env.debtLeft(it) <= 0.5 }, today()) { Items.closedAt(env.txs, str(it["id"])) }
         Page("الديون", onBack) {
             item { Seg(listOf("forMe" to "ليا عند الناس", "onMe" to "عليّا للناس"), dir) { dir = it } }
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { Kv(if (dir == "forMe") "إجمالي اللي ليك" else "إجمالي اللي عليك", money(if (dir == "forMe") env.ledger.owedToMe() else env.ledger.iOwe())) } } }
-            if (act.isEmpty()) item { Note(if (dir == "forMe") "مفيش حد عليه فلوس ليك." else "مفيش ديون عليك.") }
+            if (act.isEmpty()) item { Note(if (dir == "forMe") "مفيش ديون ليك عند حد." else "مفيش ديون عليك لحد.") }
             items(act, key = { str(it["id"]) }) { x -> Tile(str(x["who"]), (if (str(x["due"]).isNotEmpty()) "الميعاد ${x["due"]} · " else "") + "الأصل ${fmt(num(x["principal"]))}", money(env.debtLeft(x))) { open = str(x["id"]) } }
-            if (done.isNotEmpty()) { item { Text("اتسددت", style = MaterialTheme.typography.titleMedium) }; items(done, key = { "d" + str(it["id"]) }) { x -> Tile(str(x["who"]), "اتسدد بالكامل", money(num(x["principal"]))) { open = str(x["id"]) } } }
+            archiveBlock("أرشيف الديون", done, doneOld, showOld, { showOld = !showOld }) { x ->
+                val paid = num(x["principal"]) - env.debtLeft(x); val closed = Items.closedAt(env.txs, str(x["id"]))
+                Tile(str(x["who"]) + " (اتسدد)", "الأصل ${fmt(num(x["principal"]))} · اتسدد ${fmt(paid)}" + (if (closed.length >= 10) " · قفل ${closed.take(10)}" else ""), money(0.0)) { open = str(x["id"]) } }
             item { Big(if (dir == "forMe") "+ سلّفت حد" else "+ استلفت من حد", { form = "new" }) }
         }
     } else {
@@ -66,12 +88,14 @@ import java.time.LocalDate
 @Composable fun TrustsScreen(env: Env, onBack: () -> Unit) {
     val trusts by env.repo.trustItems.collectAsStateWithLifecycle(initialValue = emptyList())
     var open by remember { mutableStateOf<String?>(null) }; var form by remember { mutableStateOf<String?>(null) }
+    var showOld by remember { mutableStateOf(false) }
     val cur = trusts.firstOrNull { it["id"] == open }; if (open != null && cur == null) open = null
     val ts = tsOf(today())
     /* الأمانة المخلّصة (أو المقفولة يدوي) بتخرج من القايمة النشطة وتروح الأرشيف — مفيش أي مسح */
     fun isArch(t: Map<String, Any?>): Boolean = (t["closed"] == true) || env.ledger.trustSettled(str(t["id"]))
     val active = trusts.filter { !isArch(it) }
     val arch = trusts.filter { isArch(it) }
+    val (archNew, archOld) = archSplit(arch, today()) { env.ledger.trustClosedAt(str(it["id"])) }
     if (cur == null) {
         Page("الأمانات", onBack) {
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { Kv("إجمالي الأمانات اللي شايلها", money(env.ledger.trustLeftTotal())) } } }
@@ -80,13 +104,9 @@ import java.time.LocalDate
             else if (active.isEmpty()) item { Note("مفيش أمانات نشطة دلوقتي. اللي خلص منها تحت في الأرشيف.") }
             items(active, key = { str(it["id"]) }) { t -> val st = env.trustStats(t)
                 Tile(str(t["name"]) + (if (t["closed"] == true) " (مقفولة)" else ""), "صاحب المال: ${str(t["owner"]).ifEmpty { "—" }} · استلمت ${fmt(st.rec)} · صرفت ${fmt(st.spent)} · سلّمت ${fmt(st.ret)}" + (if (st.borrowed > 0.5) "\nسحبت ${fmt(st.borrowed)} لنفسك ولازم ترجّعهم" else ""), money(st.left)) { open = str(t["id"]) } }
-            if (arch.isNotEmpty()) {
-                item { Text("أرشيف الأمانات · ${arch.size}", style = MaterialTheme.typography.titleMedium) }
-                items(arch, key = { "arch-" + str(it["id"]) }) { t -> val st = env.trustStats(t)
-                    val closedAt = env.ledger.trustClosedAt(str(t["id"]))
-                    Tile(str(t["name"]) + " (خلصت)", "صاحب المال: ${str(t["owner"]).ifEmpty { "—" }} · استلمت ${fmt(st.rec)} · صرفت ${fmt(st.spent)} · سلّمت ${fmt(st.ret)}" + (if (closedAt.length >= 10) " · قفلت ${closedAt.take(10)}" else ""), money(0.0)) { open = str(t["id"]) } }
-                item { Note("دي أمانات خلصت واتسددت وخرجت من القايمة. مفيش حاجة اتمسحت — سجلها لسه موجود في الحركات.") }
-            }
+            archiveBlock("أرشيف الأمانات", archNew, archOld, showOld, { showOld = !showOld }) { t ->
+                val st = env.trustStats(t); val closedAt = env.ledger.trustClosedAt(str(t["id"]))
+                Tile(str(t["name"]) + " (خلصت)", "صاحب المال: ${str(t["owner"]).ifEmpty { "—" }} · استلمت ${fmt(st.rec)} · صرفت ${fmt(st.spent)} · سلّمت ${fmt(st.ret)}" + (if (closedAt.length >= 10) " · قفلت ${closedAt.take(10)}" else ""), money(0.0)) { open = str(t["id"]) } }
             item { Big("+ أمانة جديدة", { form = "new" }) }
         }
     } else {
@@ -134,6 +154,7 @@ import java.time.LocalDate
 @Composable fun JamsScreen(env: Env, onBack: () -> Unit) {
     val jams by env.repo.jamItems.collectAsStateWithLifecycle(initialValue = emptyList())
     var open by remember { mutableStateOf<String?>(null) }; var form by remember { mutableStateOf<String?>(null) }; var inst by remember { mutableIntStateOf(0) }
+    var showOld by remember { mutableStateOf(false) }
     val cur = jams.firstOrNull { it["id"] == open }; if (open != null && cur == null) open = null
     val ts = tsOf(today()); val now = LocalDate.now()
     if (cur == null) {
@@ -141,8 +162,13 @@ import java.time.LocalDate
             if (jams.isNotEmpty()) item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
                 Kv("دفعت", money(jams.sumOf { Items.jamStats(it, env.txs).paid })); Kv("فاضل أدفع", money(jams.sumOf { Items.jamStats(it, env.txs).leftToPay })); Kv("عدد الجمعيات", "${jams.size}") } } }
             if (jams.isEmpty()) item { Note("مفيش جمعيات. ضيف جمعيتك: القسط الشهري، عدد الشهور، وشهر قبضك.") }
-            items(jams, key = { str(it["id"]) }) { j -> val st = Items.jamStats(j, env.txs)
+            val actJ = jams.filter { !Items.jamFinished(it, env.txs) }
+            val (finJ, finJOld) = archSplit(jams.filter { Items.jamFinished(it, env.txs) }, now) { Items.closedAt(env.txs, str(it["id"])) }
+            items(actJ, key = { str(it["id"]) }) { j -> val st = Items.jamStats(j, env.txs)
                 Tile(str(j["name"]), "دفعت ${st.np} من ${num(j["months"]).toInt()} · " + (if (st.received) "قبضت" else "هتقبض ${fmt(st.payout)} ج يوم ${Items.jamPayoutDate(j)}"), "${fmt(num(j["monthly"]))} / شهر") { open = str(j["id"]) } }
+            archiveBlock("أرشيف الجمعيات", finJ, finJOld, showOld, { showOld = !showOld }) { j -> val st = Items.jamStats(j, env.txs)
+                val closed = Items.closedAt(env.txs, str(j["id"]))
+                Tile(str(j["name"]) + " (خلصت)", "دفعت ${fmt(st.paid)} · قبضت ${fmt(st.got)}" + (if (closed.length >= 10) " · قفل ${closed.take(10)}" else ""), money(0.0)) { open = str(j["id"]) } }
             item { Note("قبل ما تقبض، اللي دفعته بيتحسب أصل ليك. وبعد ما تقبض، باقي الأقساط بتتحسب التزام عليك.") }
             item { Big("+ جمعية جديدة", { form = "new" }) }
         }
@@ -186,14 +212,20 @@ import java.time.LocalDate
     val bills by env.repo.billItems.collectAsStateWithLifecycle(initialValue = emptyList())
     var form by remember { mutableStateOf<String?>(null) }; var sel by remember { mutableStateOf<String?>(null) }
     val cur = bills.firstOrNull { it["id"] == sel }; val now = LocalDate.now(); val ts = tsOf(today())
+    var showOld by remember { mutableStateOf(false) }
+    val actB = bills.filter { Items.billNext(it, env.txs, now) != null }
+    val (finB, finBOld) = archSplit(bills.filter { Items.billNext(it, env.txs, now) == null }, now) { Items.billClosedAt(it, env.txs) }
     Page("الأقساط والفواتير", onBack) {
         if (bills.isEmpty()) item { Note("مفيش أقساط. ضيف قسط أو فاتورة شهرية وهنفكرك بالميعاد.") }
-        items(bills, key = { str(it["id"]) }) { b -> val n = Items.billNext(b, env.txs, now)
+        items(actB, key = { str(it["id"]) }) { b -> val n = Items.billNext(b, env.txs, now)
             Card(Modifier.fillMaxWidth()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 Text(str(b["name"]), style = MaterialTheme.typography.titleMedium)
                 Note("كل شهر يوم ${num(b["day"]).toInt()} · ${fmt(num(b["amt"]))} ج" + (if (num(b["months"]) > 0) " · ${num(b["months"]).toInt()} شهر" else "") + " · " + (n?.let { dayLabel(it.date, now) } ?: "خلّصت"))
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     if (n != null) Button({ sel = str(b["id"]); form = "pay" }) { Text("دفعت") }; OutlinedButton({ sel = str(b["id"]); form = "edit" }) { Text("تعديل") } } } } }
+        archiveBlock("أرشيف الأقساط", finB, finBOld, showOld, { showOld = !showOld }) { b ->
+            val closed = Items.billClosedAt(b, env.txs)
+            Tile(str(b["name"]) + " (خلصت)", "${fmt(num(b["amt"]))} ج · يوم ${num(b["day"]).toInt()} كل شهر" + (if (num(b["months"]) > 0) " · ${num(b["months"]).toInt()} شهر" else "") + (if (closed.length >= 10) " · قفل ${closed.take(10)}" else ""), money(0.0)) { sel = str(b["id"]); form = "edit" } }
         item { Note("لما تدوس \"دفعت\" بيتسجل مصروف تلقائي في بند القسط، وبيتحسب الشهر ده مدفوع.") }
         item { Big("+ قسط أو فاتورة جديدة", { sel = null; form = "new" }) }
     }
@@ -218,14 +250,20 @@ fun dayLabel(d: LocalDate, today: LocalDate): String { val n = java.time.tempora
     val goals by env.repo.goalItems.collectAsStateWithLifecycle(initialValue = emptyList())
     var form by remember { mutableStateOf<String?>(null) }; var sel by remember { mutableStateOf<String?>(null) }
     val cur = goals.firstOrNull { it["id"] == sel }; val now = LocalDate.now(); val ts = tsOf(today())
+    var showOld by remember { mutableStateOf(false) }
+    val actG = goals.filter { Items.goalStats(it, now).left > 0.5 }
+    val (finG, finGOld) = archSplit(goals.filter { Items.goalStats(it, now).left <= 0.5 }, now) { Items.goalClosedAt(it) }
     Page("أهداف الادخار", onBack) {
         if (goals.isEmpty()) item { Note("مفيش أهداف. اكتب هدف (لابتوب، سفر، طوارئ) والمبلغ والتاريخ.") }
-        items(goals, key = { str(it["id"]) }) { g -> val st = Items.goalStats(g, now)
+        items(actG, key = { str(it["id"]) }) { g -> val st = Items.goalStats(g, now)
             Card(Modifier.fillMaxWidth()) { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 Kv(str(g["name"]), "${fmt(st.saved)} / ${fmt(num(g["target"]))}"); Prog(pctOf(st.saved, num(g["target"])))
                 Note(if (st.left <= 0) "وصلت للهدف" else "فاضل ${fmt(st.left)} ج" + (st.needPerMonth?.let { " · محتاج توفر ${fmt(it)} ج في الشهر لحد ${g["deadline"]}" } ?: ""))
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     Button({ sel = str(g["id"]); form = "add" }) { Text("+ ضيف مبلغ") }; OutlinedButton({ sel = str(g["id"]); form = "edit" }) { Text("تعديل") } } } } }
+        archiveBlock("أرشيف الأهداف", finG, finGOld, showOld, { showOld = !showOld }) { g ->
+            val st = Items.goalStats(g, now); val closed = Items.goalClosedAt(g)
+            Tile(str(g["name"]) + " (اتحقق)", "${fmt(st.saved)} من ${fmt(num(g["target"]))}" + (if (closed.length >= 10) " · قفل ${closed.take(10)}" else ""), money(st.saved)) { sel = str(g["id"]); form = "edit" } }
         item { Note("المبالغ اللي بتضيفها للهدف تخصيص على الورق، والفلوس نفسها فاضلة في حساباتك. فمفيش حاجة بتتخصم من أرصدتك.") }
         item { Big("+ هدف جديد", { sel = null; form = "new" }) }
     }
@@ -246,6 +284,8 @@ fun dayLabel(d: LocalDate, today: LocalDate): String { val n = java.time.tempora
     var form by remember { mutableStateOf<String?>(null) }; var sel by remember { mutableStateOf<String?>(null) }
     val cur = invs.firstOrNull { it["id"] == sel }; val ts = tsOf(today())
     val act = invs.filter { it["sold"] != true }; val sold = invs.filter { it["sold"] == true }
+    var showOld by remember { mutableStateOf(false) }
+    val (soldNew, soldOld) = archSplit(sold, today()) { Items.closedAt(env.txs, str(it["id"])).ifEmpty { str(it["vts"]) } }
     val cost = act.sumOf { num(it["cost"]) }; val value = Items.invValue(invs)
     val kinds = listOf("cert" to "شهادة / وديعة", "stock" to "أسهم", "gold" to "ذهب", "re" to "عقار", "biz" to "مشروع", "other" to "أخرى")
     var cmpAmt by remember { mutableStateOf("10000") }; var cmpMo by remember { mutableStateOf("12") }; var cmpInf by remember { mutableStateOf("") }; var cmpRates by remember { mutableStateOf(listOf("", "", "0")) }
@@ -264,7 +304,7 @@ fun dayLabel(d: LocalDate, today: LocalDate): String { val n = java.time.tempora
         items(act, key = { str(it["id"]) }) { i -> val pl = num(i["value"]) - num(i["cost"])
             Tile(str(i["name"]), "اشتريت بـ ${fmt(num(i["cost"]))} · القيمة الحالية ${fmt(num(i["value"]))}", (if (pl >= 0) "+" else "") + fmt(pl) + " (${Math.round(pctOf(Math.abs(pl), num(i["cost"])) * 100)}%)") { sel = str(i["id"]); form = "edit" } }
         item { Big("+ استثمار جديد", { sel = null; form = "new" }) }
-        if (sold.isNotEmpty()) { item { Text("اتباعت", style = MaterialTheme.typography.titleMedium) }; items(sold, key = { "s" + str(it["id"]) }) { i -> Tile(str(i["name"]), "اشتريت بـ ${fmt(num(i["cost"]))}", "اتباع بـ ${fmt(num(i["proceeds"]))}") } }
+        archiveBlock("أرشيف الاستثمارات (اتباعت)", soldNew, soldOld, showOld, { showOld = !showOld }) { i -> Tile(str(i["name"]), "اشتريت بـ ${fmt(num(i["cost"]))}", "اتباع بـ ${fmt(num(i["proceeds"]))}") { sel = str(i["id"]); form = "edit" } }
         item { Text("قارن بين البدائل", style = MaterialTheme.typography.titleMedium) }
         item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(cmpAmt, { cmpAmt = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("المبلغ") }, singleLine = true, modifier = Modifier.fillMaxWidth())

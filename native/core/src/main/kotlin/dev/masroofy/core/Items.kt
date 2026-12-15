@@ -45,6 +45,31 @@ object Items {
         return null
     }
 
+    /** قاعدة الـ30 يوم: البند اللي خلص بيفضل في الأرشيف 30 يوم من تاريخ إقفاله، وبعدها بيختفي من العرض الافتراضي (مفيش أي مسح). */
+    const val ARCH_DAYS = 30
+    fun archRecent(closedAt: String, today: LocalDate): Boolean {
+        if (closedAt.isBlank()) return true
+        val d = runCatching { LocalDate.parse(closedAt.take(10)) }.getOrNull() ?: return true
+        return !d.isBefore(today.minusDays(ARCH_DAYS.toLong()))
+    }
+    /** تاريخ إقفال أي بند = آخر حركة عليه (فاضي لو مفيش حركات). */
+    fun closedAt(txs: List<J>, id: String): String = txs.filter { s(it["ref"]) == id }.map { s(it["ts"]) }.maxOrNull() ?: ""
+    /** قسط/فاتورة: آخر حركة، أو آخر شهر مستحق لو الشهور خلصت من غير حركة. */
+    fun billClosedAt(b: J, txs: List<J>): String {
+        val last = closedAt(txs, s(b["id"])); if (last.isNotEmpty()) return last
+        val months = d(b["months"]).toInt(); val ym = s(b["start"]); if (months <= 0 || ym.isEmpty()) return ""
+        return monthDate(ym, months - 1, d(b["day"]).toInt()).toString()
+    }
+    /** هدف اتحقق: تاريخ الحركة اللي خلّصت الهدف. */
+    fun goalClosedAt(g: J): String {
+        val adds = (g["adds"] as? List<*>)?.mapNotNull { it as? Map<*, *> }?.sortedBy { s(it["ts"]) } ?: return ""
+        var t = 0.0
+        for (a in adds) { t += d(a["amt"]); if (t >= d(g["target"])) return s(a["ts"]) }
+        return adds.lastOrNull()?.let { s(it["ts"]) } ?: ""
+    }
+    /** جمعية خلصت: دفعت كل الأقساط وقبضت. */
+    fun jamFinished(j: J, txs: List<J>): Boolean { val st = jamStats(j, txs); return st.leftToPay <= 0.5 && st.received }
+
     data class GoalStats(val saved: Double, val left: Double, val monthsLeft: Int?, val needPerMonth: Double?)
     fun goalStats(g: J, today: LocalDate): GoalStats {
         val saved = (g["adds"] as? List<*>)?.sumOf { d((it as? Map<*, *>)?.get("amt")) } ?: 0.0
