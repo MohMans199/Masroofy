@@ -1,6 +1,6 @@
 {
- "versionCode": 1035,
- "versionName": "2.0.0-alpha36",
- "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha36/masroofy-2.0.0-alpha36.apk",
+ "versionCode": 1036,
+ "versionName": "2.0.0-alpha37",
+ "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha37/masroofy-2.0.0-alpha37.apk",
  "notes": "الأمانة اللي رصيدها يوصل صفر بتخرج من قايمة الأمانات لوحدها وتروح الأرشيف • أرشيف الأمانات في آخر الشاشة: صاحب المال، المبالغ، وتاريخ الإقفال • معاملات الأمانة المخلّصة بتفضل في السجل العادي باسم صاحب المال، ومش بتتحسب في تبويب «أمانات»"
 }
