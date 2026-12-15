@@ -1,6 +1,6 @@
 {
- "versionCode": 1036,
- "versionName": "2.0.0-alpha37",
- "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha37/masroofy-2.0.0-alpha37.apk",
+ "versionCode": 1037,
+ "versionName": "2.0.0-alpha38",
+ "apkUrl": "https://github.com/MohMans199/Masroofy/releases/download/android-v2.0.0-alpha38/masroofy-2.0.0-alpha38.apk",
  "notes": "أرشيف 30 يوم لكل البنود اللي خلصت (أمانات، ديون، جمعيات، أقساط، أهداف، استثمارات): البند المقفول يخرج من القايمة فورًا، وبعد 30 يوم من الإقفال يختفي من العرض مع زرار «اعرض الأرشيف القديم» • تصليح نص تبويب الديون: «مفيش ديون ليك عند حد.» و«مفيش ديون عليك لحد.» • مفيش أي حذف للبيانات — المؤرشف لسه محسوب في الإجماليات والتقارير"
 }
