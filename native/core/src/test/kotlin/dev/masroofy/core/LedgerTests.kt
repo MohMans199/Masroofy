@@ -99,6 +99,22 @@ fun main() {
     cloudTests { n, c -> check(n, c) }
     syncTests { n, c -> check(n, c) }
     backupTests { n, c -> check(n, c) }
+    // الأمانة المخلّصة: بتتأرشف لما رصيدها يوصل صفر، ومش بتتأرشف وهي فيها سلفة معلقة
+    run {
+        val t1 = Trust("tr1", "تبرعات")
+        val open = L(Tx("x1", TxType.TRUST_IN, "2026-12-01T10:00", amt = 1000.0, ref = "tr1"), trusts = listOf(t1))
+        check("A1 open trust is not settled", !open.trustSettled("tr1") && near(open.trustStats(t1).left, 1000.0))
+        val done = L(Tx("x2", TxType.TRUST_IN, "2026-12-01T10:00", amt = 1000.0, ref = "tr1"),
+                     Tx("x3", TxType.TRUST_OUT, "2026-12-02T10:00", amt = 400.0, kind = "spend", ref = "tr1"),
+                     Tx("x4", TxType.TRUST_OUT, "2026-12-03T10:00", amt = 600.0, kind = "return", ref = "tr1"), trusts = listOf(t1))
+        check("A2 spent + returned to zero = settled", done.trustSettled("tr1") && near(done.trustStats(t1).left, 0.0))
+        check("A3 closed-at = last movement date", done.trustClosedAt("tr1") == "2026-12-03T10:00")
+        val borrowed = L(Tx("x5", TxType.TRUST_IN, "2026-12-01T10:00", amt = 1000.0, ref = "tr1"),
+                         Tx("x6", TxType.TRUST_OUT, "2026-12-02T10:00", amt = 1000.0, kind = "borrow", ref = "tr1"), trusts = listOf(t1))
+        check("A4 borrowed from it keeps it out of the archive", !borrowed.trustSettled("tr1") && near(borrowed.trustStats(t1).borrowed, 1000.0))
+        val none = L(trusts = listOf(Trust("tr2", "فاضية")))
+        check("A5 a trust with no money is not settled", !none.trustSettled("tr2") && none.trustClosedAt("tr2") == "")
+    }
     println("\nRESULT: $passed passed, $failed failed")
     if (failed > 0) System.exit(1)
 }

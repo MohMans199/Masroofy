@@ -68,25 +68,40 @@ import java.time.LocalDate
     var open by remember { mutableStateOf<String?>(null) }; var form by remember { mutableStateOf<String?>(null) }
     val cur = trusts.firstOrNull { it["id"] == open }; if (open != null && cur == null) open = null
     val ts = tsOf(today())
+    /* الأمانة المخلّصة (أو المقفولة يدوي) بتخرج من القايمة النشطة وتروح الأرشيف — مفيش أي مسح */
+    fun isArch(t: Map<String, Any?>): Boolean = (t["closed"] == true) || env.ledger.trustSettled(str(t["id"]))
+    val active = trusts.filter { !isArch(it) }
+    val arch = trusts.filter { isArch(it) }
     if (cur == null) {
         Page("الأمانات", onBack) {
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { Kv("إجمالي الأمانات اللي شايلها", money(env.ledger.trustLeftTotal())) } } }
             item { Note("الفلوس دي مش من ملكك، فمش بتدخل في إجمالي أموالك ولا في دخلك ومصروفك.") }
             if (trusts.isEmpty()) item { Note("مفيش أمانات. الأمانة هي فلوس حد سايبها معاك لغرض معين (تبرعات، شراء حاجة لحد).") }
-            items(trusts, key = { str(it["id"]) }) { t -> val st = env.trustStats(t)
+            else if (active.isEmpty()) item { Note("مفيش أمانات نشطة دلوقتي. اللي خلص منها تحت في الأرشيف.") }
+            items(active, key = { str(it["id"]) }) { t -> val st = env.trustStats(t)
                 Tile(str(t["name"]) + (if (t["closed"] == true) " (مقفولة)" else ""), "صاحب المال: ${str(t["owner"]).ifEmpty { "—" }} · استلمت ${fmt(st.rec)} · صرفت ${fmt(st.spent)} · سلّمت ${fmt(st.ret)}" + (if (st.borrowed > 0.5) "\nسحبت ${fmt(st.borrowed)} لنفسك ولازم ترجّعهم" else ""), money(st.left)) { open = str(t["id"]) } }
+            if (arch.isNotEmpty()) {
+                item { Text("أرشيف الأمانات · ${arch.size}", style = MaterialTheme.typography.titleMedium) }
+                items(arch, key = { "arch-" + str(it["id"]) }) { t -> val st = env.trustStats(t)
+                    val closedAt = env.ledger.trustClosedAt(str(t["id"]))
+                    Tile(str(t["name"]) + " (خلصت)", "صاحب المال: ${str(t["owner"]).ifEmpty { "—" }} · استلمت ${fmt(st.rec)} · صرفت ${fmt(st.spent)} · سلّمت ${fmt(st.ret)}" + (if (closedAt.length >= 10) " · قفلت ${closedAt.take(10)}" else ""), money(0.0)) { open = str(t["id"]) } }
+                item { Note("دي أمانات خلصت واتسددت وخرجت من القايمة. مفيش حاجة اتمسحت — سجلها لسه موجود في الحركات.") }
+            }
             item { Big("+ أمانة جديدة", { form = "new" }) }
         }
     } else {
         val st = env.trustStats(cur)
+        val settled = env.ledger.trustSettled(str(cur["id"]))
         Page(str(cur["name"]), { open = null }) {
+            if (settled) item { Note("الأمانة دي اتسددت بالكامل وخرجت من قايمة الأمانات النشطة، وبقت في الأرشيف. سجلها لسه في الحركات كسجل عادي.") }
             if (st.borrowed > 0.5) item { Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) { Text("سحبت ${fmt(st.borrowed)} جنيه من الأمانة دي لنفسك. لازم ترجّعهم. الموجود فعلًا فيها ${fmt(maxOf(0.0, st.physical))} جنيه.", Modifier.padding(16.dp)) } }
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 Text("المتبقي من الأمانة", style = MaterialTheme.typography.bodyMedium); Text(money(st.left), style = MaterialTheme.typography.headlineMedium)
                 Note("صاحب المال: ${str(cur["owner"]).ifEmpty { "—" }}" + (if (str(cur["purpose"]).isNotEmpty()) " · الغرض: ${cur["purpose"]}" else ""))
                 Kv("استلمت", money(st.rec)); Kv("صرفت", money(st.spent)); Kv("سلّمت", money(st.ret)) } } }
-            item { Big("+ استلمت", { form = "in" }) }; item { Big("صرفت منها", { form = "spend" }, tonal = true) }; item { Big("سلّمتها / رجّعتها", { form = "return" }, tonal = true) }
-            item { Big("سحبت منها لنفسي", { form = "borrow" }, tonal = true) }; if (st.borrowed > 0.5) item { Big("رجّعت اللي سحبته", { form = "refill" }) }
+            item { Big("+ استلمت", { form = "in" }) }
+            if (!settled) { item { Big("صرفت منها", { form = "spend" }, tonal = true) }; item { Big("سلّمتها / رجّعتها", { form = "return" }, tonal = true) }; item { Big("سحبت منها لنفسي", { form = "borrow" }, tonal = true) } }
+            if (st.borrowed > 0.5) item { Big("رجّعت اللي سحبته", { form = "refill" }) }
             item { Big("تعديل / حذف", { form = "edit" }, tonal = true) }
             item { Text("سجل الأمانة", style = MaterialTheme.typography.titleMedium) }
             val h = env.txsOf(str(cur["id"])); if (h.isEmpty()) item { Note("لسه مفيش حركات.") } else items(h, key = { str(it["id"]) }) { Tile(txLine(it)) }

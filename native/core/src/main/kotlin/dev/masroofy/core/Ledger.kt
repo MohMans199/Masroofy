@@ -59,6 +59,10 @@ class Ledger(val accounts: List<Account>, txs: List<Tx>, val debts: List<Debt> =
         val borrowed = maxOf(0.0, bor - ref)
         return TrustStats(rec, spent, ret, rec - spent - ret, borrowed, aside, rec - spent - ret - borrowed)
     }
+    /** الأمانة خلصت: رصيدها وصل صفر ومفيش سلفة معلقة عليها (اتسددت فعلًا). */
+    fun trustSettled(id: String): Boolean { val s = trustStats(Trust(id, "")); return s.rec > 0 && s.left <= 0.5 && s.borrowed <= 0.5 }
+    /** تاريخ آخر حركة على الأمانة = وقت إقفالها (فاضي لو مفيش حركات). */
+    fun trustClosedAt(id: String): String = txs.filter { it.ref == id }.maxOfOrNull { it.ts } ?: ""
     fun trustLeftTotal() = trusts.sumOf { maxOf(0.0, trustStats(it).left) }
     fun trustAsideTotal() = trusts.sumOf { trustStats(it).aside }
 
