@@ -40,7 +40,7 @@ private fun archSplit(list: List<Map<String, Any?>>, today: LocalDate, closed: (
     if (open != null && cur == null) open = null
     if (cur == null) {
         val list = debts.filter { it["dir"] == dir }; val act = list.filter { env.debtLeft(it) > 0.5 }
-        val (done, doneOld) = archSplit(list.filter { env.debtLeft(it) <= 0.5 }, today()) { Items.closedAt(env.txs, str(it["id"])) }
+        val (done, doneOld) = archSplit(list.filter { env.debtLeft(it) <= 0.5 }, LocalDate.now()) { Items.closedAt(env.txs, str(it["id"])) }
         Page("الديون", onBack) {
             item { Seg(listOf("forMe" to "ليا عند الناس", "onMe" to "عليّا للناس"), dir) { dir = it } }
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { Kv(if (dir == "forMe") "إجمالي اللي ليك" else "إجمالي اللي عليك", money(if (dir == "forMe") env.ledger.owedToMe() else env.ledger.iOwe())) } } }
@@ -95,7 +95,7 @@ private fun archSplit(list: List<Map<String, Any?>>, today: LocalDate, closed: (
     fun isArch(t: Map<String, Any?>): Boolean = (t["closed"] == true) || env.ledger.trustSettled(str(t["id"]))
     val active = trusts.filter { !isArch(it) }
     val arch = trusts.filter { isArch(it) }
-    val (archNew, archOld) = archSplit(arch, today()) { env.ledger.trustClosedAt(str(it["id"])) }
+    val (archNew, archOld) = archSplit(arch, LocalDate.now()) { env.ledger.trustClosedAt(str(it["id"])) }
     if (cur == null) {
         Page("الأمانات", onBack) {
             item { Card { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { Kv("إجمالي الأمانات اللي شايلها", money(env.ledger.trustLeftTotal())) } } }
@@ -285,7 +285,7 @@ fun dayLabel(d: LocalDate, today: LocalDate): String { val n = java.time.tempora
     val cur = invs.firstOrNull { it["id"] == sel }; val ts = tsOf(today())
     val act = invs.filter { it["sold"] != true }; val sold = invs.filter { it["sold"] == true }
     var showOld by remember { mutableStateOf(false) }
-    val (soldNew, soldOld) = archSplit(sold, today()) { Items.closedAt(env.txs, str(it["id"])).ifEmpty { str(it["vts"]) } }
+    val (soldNew, soldOld) = archSplit(sold, LocalDate.now()) { Items.closedAt(env.txs, str(it["id"])).ifEmpty { str(it["vts"]) } }
     val cost = act.sumOf { num(it["cost"]) }; val value = Items.invValue(invs)
     val kinds = listOf("cert" to "شهادة / وديعة", "stock" to "أسهم", "gold" to "ذهب", "re" to "عقار", "biz" to "مشروع", "other" to "أخرى")
     var cmpAmt by remember { mutableStateOf("10000") }; var cmpMo by remember { mutableStateOf("12") }; var cmpInf by remember { mutableStateOf("") }; var cmpRates by remember { mutableStateOf(listOf("", "", "0")) }
