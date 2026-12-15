@@ -179,6 +179,7 @@ h2{font-size:17px}
 .navadd svg{width:28px!important;height:28px!important;stroke-width:2.6!important}
 .badge{position:absolute;top:-4px;inset-inline-start:-4px;background:var(--out);color:#fff;border-radius:99px;font-style:normal;font-size:11px;min-width:17px;height:17px;display:flex;align-items:center;justify-content:center;padding:0 4px}
 .top .back{position:relative}
+.back.upd{color:var(--accent);border-color:var(--accent)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .cal .h{font-size:12px;color:var(--muted);padding:4px 0}
 .cal button{aspect-ratio:1;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:var(--f-num);font-size:14px}
@@ -881,6 +882,10 @@ function trustStats(tr){
   const borrowed=Math.max(0,bor-ref);
   return {rec,spent,ret,left:rec-spent-ret,borrowed,aside,physical:rec-spent-ret-borrowed};
 }
+/* الأمانة بتتأرشف لما رصيدها يوصل صفر (خلصت واتسددت) أو تتقفل يدوي — بتتنقل للأرشيف، مش بتتمسح */
+const trustSettled=tr=>{const s=trustStats(tr);return s.rec>0&&s.left<=0.5&&s.borrowed<=0.5;};
+const trustArchived=tr=>!!tr.closed||trustSettled(tr);
+const trustClosedAt=tr=>{let m='';for(const t of S.txs){if(t.ref===tr.id&&t.ts>m)m=t.ts;}return m;};
 const trustLeftTotal=()=>S.trusts.reduce((s,tr)=>s+Math.max(0,trustStats(tr).left),0);
 const trustAsideTotal=()=>S.trusts.reduce((s,tr)=>s+trustStats(tr).aside,0);
 const trustBorrowedTotal=()=>S.trusts.reduce((s,tr)=>s+trustStats(tr).borrowed,0);
@@ -1035,6 +1040,10 @@ function startDemo(){
   S.trusts=[T1,{id:'t'+id(),name:'مصروف الرحلة',owner:'أحمد صاحبي',purpose:'حجز رحلة العيد',ts:ago(5),closed:false}];
   tx(12,'tin','c',3000,{ref:T1.id,sg:1,note:'تبرعات من الأهالي'}); tx(2,'tout','c',900,{ref:T1.id,sg:-1,kind:'spend',note:'اشتريت 6 بطاطين'});
   tx(5,'tin','b',1500,{ref:S.trusts[1].id,sg:1});
+  // أمانة خلصت واتسددت بالكامل (بتظهر في الأرشيف مش في القايمة النشطة)
+  const T3={id:'t'+id(),name:'تبرعات الشتاء',owner:'أم محمد',purpose:'بطانيات لأسرة محتاجة',ts:ago(45),closed:false};
+  S.trusts.push(T3);
+  tx(45,'tin','c',1200,{ref:T3.id,sg:1,note:'تبرعات'}); tx(30,'tout','c',1200,{ref:T3.id,sg:-1,kind:'return',note:'اتسلمت بالكامل'});
   // ديون
   const D1={id:'d'+id(),who:'محمود صاحبي',dir:'forMe',principal:500,ts:ago(20),due:isoDate(new Date(Date.now()+3*864e5)),note:'سلفة'};
   const D2={id:'d'+id(),who:'أخويا',dir:'onMe',principal:200,ts:ago(10),due:'',note:''};
@@ -1250,7 +1259,7 @@ function dateLine(){const d=new Date();return `${d.getDate()} ${MONTHS[d.getMont
 function head(t){
   const p=curProfile();
   return `<div class="top"><div><h1>${t}</h1><div class="small muted"><span>${dateLine()}</span> · <span id="stat"></span></div></div>
-  <div class="row">${HOOKS.bell?HOOKS.bell():''}${P.list.length>1?`<button class="chip" data-act="goto" data-r="profiles">${esc(p.name)}</button>`:''}${p.pin?`<button class="back" data-act="lock" aria-label="قفل">${LOCKI}</button>`:''}</div></div>`;
+  <div class="row">${HOOKS.updBtn?HOOKS.updBtn():''}${HOOKS.bell?HOOKS.bell():''}${P.list.length>1?`<button class="chip" data-act="goto" data-r="profiles">${esc(p.name)}</button>`:''}${p.pin?`<button class="back" data-act="lock" aria-label="قفل">${LOCKI}</button>`:''}</div></div>`;
 }
 const phead=(t,right='')=>`<div class="phead"><button class="back" data-act="back" aria-label="رجوع">${BACK}</button><h1>${t}</h1>${right}</div>`;
 const card=(inner,cls='')=>`<div class="card ${cls}">${inner}</div>`;
@@ -1282,8 +1291,8 @@ function txInfo(t){
     case 'in':case 'out':return {title:t.cat||'',tag:''};
     case 'move':return {title:'تحويل من '+(acc(t.acc)?.name||'—')+' إلى '+(acc(t.to)?.name||'—'),tag:'تحويل'};
     case 'adj':return {title:'تسوية رصيد'+(t.reason?': '+t.reason:''),tag:'تسوية'};
-    case 'tin':return {title:(t.kind==='refill'?'رجّعت للأمانة: ':'استلام أمانة: ')+(nm(S.trusts,t.ref)?.name||'—'),tag:'أمانة'};
-    case 'tout':return {title:(t.kind==='return'?'تسليم أمانة: ':t.kind==='borrow'?'سحبت من أمانة لنفسي: ':'صرف من أمانة: ')+(nm(S.trusts,t.ref)?.name||'—'),tag:t.kind==='borrow'?'لازم يتردّ':'أمانة'};
+    case 'tin':{const tr=nm(S.trusts,t.ref), ar=tr&&trustArchived(tr);return {title:(t.kind==='refill'?'رجّعت للأمانة: ':'استلام أمانة: ')+(tr?.name||'—')+(ar&&tr.owner?' · '+tr.owner:''),tag:ar?'':'أمانة'};}
+    case 'tout':{const tr=nm(S.trusts,t.ref), ar=tr&&trustArchived(tr);return {title:(t.kind==='return'?'تسليم أمانة: ':t.kind==='borrow'?'سحبت من أمانة لنفسي: ':'صرف من أمانة: ')+(tr?.name||'—')+(ar&&tr.owner?' · '+tr.owner:''),tag:t.kind==='borrow'?'لازم يتردّ':(ar?'':'أمانة')};}
     case 'dnew':{const d=nm(S.debts,t.ref);return {title:(d?.dir==='forMe'?'سلّفت ':'استلفت من ')+(d?.who||'—'),tag:'دين'};}
     case 'dpay':{const d=nm(S.debts,t.ref);return {title:(d?.dir==='forMe'?'تحصيل من ':'سداد لـ ')+(d?.who||'—'),tag:'دين'};}
     case 'jpay':return {title:'قسط جمعية: '+(nm(S.jams,t.ref)?.name||'—')+` (شهر ${t.idx})`,tag:'جمعية'};
@@ -1413,6 +1422,8 @@ function txMatch(t,q){ const I=txInfo(t), a=acc(t.acc); return [I.title,t.note,t
 function txListHTML(){
   let list=[...S.txs].sort((a,b)=>b.ts.localeCompare(a.ts));
   if(ui.filter!=='all')list=list.filter(t=>TXG[ui.filter].includes(t.t));
+  /* أمانة خلصت أو اتقفلت بتخرج من تبويب «أمانات» وتفضل في السجل العادي */
+  if(ui.filter==='trust')list=list.filter(t=>{const tr=S.trusts.find(x=>x.id===t.ref);return !tr||!trustArchived(tr);});
   const q=(ui.q||'').trim().toLowerCase(); if(q)list=list.filter(t=>txMatch(t,q));
   if(!list.length)return empty(q?'مفيش نتايج للبحث ده.':'مفيش حركات هنا.');
   const days={}; list.forEach(t=>(days[dayKey(t.ts)]=days[dayKey(t.ts)]||[]).push(t));
@@ -1481,30 +1492,42 @@ function vTrusts(){
     <div class="small muted">صاحب المال: ${esc(tr.owner||'—')}${tr.purpose?' · '+esc(tr.purpose):''}</div>
     <div class="prog"><i style="width:${Math.min(100,p)}%"></i></div>
     <div class="small muted">استلمت ${fmt(s.rec)} · صرفت ${fmt(s.spent)} · سلّمت ${fmt(s.ret)}</div>${s.borrowed>0.5?`<div class="small outc">سحبت ${fmt(s.borrowed)} لنفسك ولازم ترجّعهم</div>`:''}</button>`; };
+  const act=T.filter(tr=>!trustArchived(tr)), arch=T.filter(tr=>trustArchived(tr)).sort((a,b)=>(trustClosedAt(b)||'').localeCompare(trustClosedAt(a)||''));
+  const archRow=tr=>{ const s=trustStats(tr), d=trustClosedAt(tr), dt=d?new Date(d.length>10?d:d+'T12:00'):null;
+    const when=dt?(dt.getDate()+' '+MONTHS[dt.getMonth()]+(dt.getFullYear()!==new Date().getFullYear()?' '+dt.getFullYear():'')):'';
+    return `<button class="mrow" data-act="goto" data-r="trust" data-id="${tr.id}" style="flex-direction:column;align-items:stretch;gap:6px">
+    <div class="row"><span class="sp" style="font-weight:600">${esc(tr.name)} <span class="tag ok">خلصت</span></span><b class="num muted">0 ج</b></div>
+    <div class="small muted">صاحب المال: ${esc(tr.owner||'—')}${tr.purpose?' · '+esc(tr.purpose):''}</div>
+    <div class="small muted">استلمت ${fmt(s.rec)} · صرفت ${fmt(s.spent)} · سلّمت ${fmt(s.ret)}${when?' · قفلت '+when:''}</div></button>`; };
   let body;
   if(!T.length)body=empty('مفيش أمانات. الأمانة هي فلوس حد سايبها معاك لغرض معين (تبرعات، شراء حاجة لحد)، وبتتحسب لوحدها ومش داخلة في فلوسك.');
+  else if(!act.length)body=empty('مفيش أمانات نشطة دلوقتي. اللي خلص منها موجود تحت في الأرشيف.');
   else if(ui.tg==='owner'){
-    const g={}; T.forEach(tr=>(g[tr.owner||'بدون اسم']=g[tr.owner||'بدون اسم']||[]).push(tr));
+    const g={}; act.forEach(tr=>(g[tr.owner||'بدون اسم']=g[tr.owner||'بدون اسم']||[]).push(tr));
     body=Object.entries(g).map(([o,arr])=>{const left=arr.reduce((s,tr)=>s+Math.max(0,trustStats(tr).left),0);
       return sec(`${esc(o)} · ${fmt(left)} ج`,listCard(arr.map(row)));}).join('');
-  }else body=listCard(T.map(row));
+  }else body=listCard(act.map(row));
   return phead('الأمانات')+`<div class="hero" style="background:var(--surface2);color:var(--fg)"><div class="lbl" style="opacity:.8">إجمالي الأمانات اللي شايلها</div><div class="big">${fmt(all.left)} <span style="font-size:16px">جنيه</span></div>
   <div class="small muted">استلمت ${fmt(all.rec)} · اتصرف وسُلِّم ${fmt(all.out)}</div></div>
   <div class="note">الفلوس دي مش من ملكك، فمش بتدخل في إجمالي أموالك ولا في دخلك ومصروفك. وهي بتتسجل "معايا" مش في أي حساب، إلا لو اخترت حساب.</div>
-  ${seg([['owner','حسب صاحب المال'],['purpose','حسب الغرض']],ui.tg,'tg')}${body}<button class="btn" data-act="newTrust">+ أمانة جديدة</button>`;
+  ${seg([['owner','حسب صاحب المال'],['purpose','حسب الغرض']],ui.tg,'tg')}${body}
+  ${arch.length?sec(`أرشيف الأمانات · ${arch.length}`,listCard(arch.map(archRow))+`<div class="note">دي أمانات خلصت واتسددت وخرجت من القايمة. مفيش حاجة اتمسحت — سجلها لسه موجود في «الحركات» كسجل عادي.</div>`):''}
+  <button class="btn" data-act="newTrust">+ أمانة جديدة</button>`;
 }
 function vTrust(){
   const tr=S.trusts.find(x=>x.id===ui.id); if(!tr)return phead('الأمانة')+empty('الأمانة مش موجودة.');
   const s=trustStats(tr), txs=S.txs.filter(t=>t.ref===tr.id).sort((a,b)=>b.ts.localeCompare(a.ts));
+  const arch=trustArchived(tr), settled=trustSettled(tr);
   const where={}; txs.forEach(t=>{if(t.t!=='tin'&&t.t!=='tout')return; const n=acc(t.acc)?.name||(t.acc?'حساب محذوف':'معايا (مش في حساب)');where[n]=(where[n]||0)+sgOf(t)*t.amt;});
   const wh=Object.entries(where).filter(([n,v])=>Math.abs(v)>0.5).map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><b>${fmt(v)} ج</b></div>`).join('');
   return phead(esc(tr.name),`<button class="chip" data-act="editTrust" data-id="${tr.id}">تعديل</button>`)+
+  (settled?`<div class="note">الأمانة دي اتسددت بالكامل وخرجت من قايمة الأمانات النشطة، وبقت في الأرشيف. سجلها لسه في «الحركات» كسجل عادي.</div>`:arch?`<div class="note">الأمانة دي مقفولة يدوي وفيها متبقي ${fmt(Math.max(0,s.left))} جنيه.</div>`:'')+
   (s.borrowed>0.5?`<div class="banner">سحبت ${fmt(s.borrowed)} جنيه من الأمانة دي لنفسك. لازم ترجّعهم. الموجود فعلًا فيها دلوقتي ${fmt(Math.max(0,s.physical))} جنيه.</div>`:'')+
   card(`<div class="muted small">المتبقي من الأمانة</div><div class="big num" style="font-size:30px;font-weight:700">${fmt(s.left)} ج</div>
   <div class="small muted">صاحب المال: ${esc(tr.owner||'—')}${tr.purpose?'<br>الغرض: '+esc(tr.purpose):''}</div>
   <div class="cols3" style="margin-top:10px"><div><span class="muted small">استلمت</span><b>${fmt(s.rec)}</b></div><div><span class="muted small">صرفت</span><b>${fmt(s.spent)}</b></div><div><span class="muted small">سلّمت</span><b>${fmt(s.ret)}</b></div></div>`)+
-  `<div class="btns"><button class="btn" data-act="trustTx" data-id="${tr.id}" data-m="in">+ استلمت</button><button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="spend">صرفت منها</button><button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="return">سلّمتها / رجّعتها</button>
-  <button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="borrow">سحبت منها لنفسي</button>${s.borrowed>0.5?`<button class="btn" data-act="trustTx" data-id="${tr.id}" data-m="refill">رجّعت اللي سحبته</button>`:''}</div>
+  `<div class="btns"><button class="btn" data-act="trustTx" data-id="${tr.id}" data-m="in">+ استلمت</button>${settled?'':`<button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="spend">صرفت منها</button><button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="return">سلّمتها / رجّعتها</button>
+  <button class="btn sec2" data-act="trustTx" data-id="${tr.id}" data-m="borrow">سحبت منها لنفسي</button>`}${s.borrowed>0.5?`<button class="btn" data-act="trustTx" data-id="${tr.id}" data-m="refill">رجّعت اللي سحبته</button>`:''}</div>${settled?'<div class="small muted" style="text-align:start">لو استلمت مبلغ جديد على الأمانة دي، هترجع نشطة تاني لوحدها.</div>':''}
   ${wh?sec('مكان الفلوس دلوقتي',card(wh)):''}
   ${sec('سجل الأمانة',txs.length?listCard(txs.map(txRow)):empty('لسه مفيش حركات.'))}`;
 }
@@ -2621,8 +2644,11 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.target.id==='au-
 HOOKS.pricesExtra=()=>isAdmin?`<button class="btn sec2" data-act="pubPrices">نشر الأسعار دي لكل المستخدمين (مشرف)</button>`:'';
 HOOKS.priceHow=()=>'علشان تتحدث: دوس "تعديل" واكتب الأسعار من مصدر موثوق.'+(feed?.ts?' ولو المشرف نشر أسعار أحدث، بتتحدث عندك لوحدها.':'');
 /* ================= standalone build: real updates (service worker + version.json) ================= */
-const APP_VERSION='1.6.5', APP_BUILD='b732372ec1', APP_BUILT='2026-12-14';
+const APP_VERSION='1.6.6', APP_BUILD='d6461d4a82', APP_BUILT='2026-12-15';
 let swReg=null, updReady=false, updBusy=false, updLast=0, updInfo=null, updMsg='', swReloading=false, swHad=false, minVer='', annc='';
+/* مصدر التحديثات هو جيت هاب (المستودع)، والموقع نفسه خط تاني للاحتياط */
+const GH_UPD='https://raw.githubusercontent.com/MohMans199/Masroofy/main/site/version.json';
+let updSeen=false, updGh=null, updSite=null;
 const verCmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<3;i++){ if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)?1:-1; } return 0; };
 function setupSW(){
   if(!('serviceWorker' in navigator)||!location.protocol.startsWith('http'))return;
@@ -2636,7 +2662,7 @@ function setupSW(){
     r.update().catch(()=>{});
     setTimeout(()=>autoCheckUpdate(true),1500);   /* فحص تلقائي عند فتح التطبيق */
   }).catch(()=>{});
-  setInterval(()=>{ try{swReg&&swReg.update();}catch(e){} },20*60*1000);
+  setInterval(()=>{ try{swReg&&swReg.update();}catch(e){} autoCheckUpdate(true); },20*60*1000);
 }
 function gotUpdate(atBoot){ updReady=true; if(atBoot&&!sh&&!fm){ applyUpdate(); return; } toast('نزلت نسخة جديدة. هتتفعل لوحدها أول ما تفتح التطبيق تاني.'); render(); }
 /* مفيش إعادة تحميل وفيه نموذج مفتوح أو حفظ شغال: بنستنى. الطابور الدائم بيحمي أي تعديل معلّق على أي حال */
@@ -2661,20 +2687,27 @@ document.addEventListener('visibilitychange',()=>{
   autoCheckUpdate(false);   /* فحص تلقائي لـ version.json عند الرجوع للتطبيق */
   if(updReady&&!sh&&!fm&&window.__hidT&&Date.now()-window.__hidT>8000)applyUpdate();
 });
+async function fetchVer(u){ const sep=u.indexOf('?')<0?'?':'&'; const r=await fetch(u+sep+'t='+Date.now(),{cache:'no-store'}); if(!r.ok)throw new Error('http'); const j=await r.json(); if(!j||!j.version)throw new Error('bad'); return j; }
+const newerThan=info=>{ if(!info)return false; return verCmp(info.version,APP_VERSION)>0||(info.build&&APP_BUILD!=='__BUILD__'&&info.build!==APP_BUILD); };
 async function checkUpdate(silent){
   if(updBusy)return; updBusy=true; if(!silent){ updMsg='بنتأكد من وجود نسخة جديدة...'; render(); }
   try{
-    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok)throw new Error('http');
-    updInfo=await r.json(); updLast=Date.now();
-    /* نسخة جديدة = رقم إصدار أعلى، أو بصمة بناء مختلفة (يعني index.html اتغيّر حتى لو الرقم ما اتغيرش) */
-    const newer=verCmp(updInfo.version,APP_VERSION)>0||(updInfo.build&&APP_BUILD!=='__BUILD__'&&updInfo.build!==APP_BUILD);
-    if(newer){
-      updMsg='في نسخة جديدة ('+updInfo.version+'). بننزلها...'; if(!silent)render();
+    try{ updGh=await fetchVer(window.MASROOFY_UPD_URL||GH_UPD); }catch(e){ updGh=null; }
+    try{ updSite=await fetchVer('version.json'); }catch(e){ updSite=null; }
+    if(!updGh&&!updSite)throw new Error('http');
+    updLast=Date.now();
+    const ghNew=newerThan(updGh), siteNew=newerThan(updSite);
+    updInfo=siteNew?updSite:(ghNew?updGh:(updSite||updGh));
+    if(siteNew){
+      updSeen=true; updMsg='في نسخة جديدة ('+updInfo.version+'). بننزلها...'; if(!silent)render();
       if(swReg){ try{await swReg.update();}catch(e){} for(let i=0;i<20&&!(swReg.waiting||swReg.installing);i++)await new Promise(r=>setTimeout(r,300));
         for(let i=0;i<30&&!swReg.waiting;i++)await new Promise(r=>setTimeout(r,500));
         if(swReg.waiting){ updReady=true; updMsg='النسخة '+updInfo.version+' جاهزة. دوس "طبّق التحديث".'; } else updMsg='النسخة الجديدة موجودة، لكن مفيش تنزيل في الخلفية. دوس "تحميل كامل جديد".'; }
       else updMsg='النسخة الجديدة موجودة. دوس "تحميل كامل جديد".';
-    } else updMsg=silent?'':'إنت على آخر نسخة ('+APP_VERSION+').';
+    } else if(ghNew){
+      /* نزلت على جيت هاب ولسه ما اتنشرتش على السيرفر: منعملش إعادة تحميل عبث، بنقول الحقيقة */
+      updSeen=false; updMsg='في نسخة أحدث على جيت هاب ('+updGh.version+') ولسه ما اتنشرتش على الموقع. جرّب تحديث الصفحة بعد شوية.';
+    } else { updSeen=updReady; updMsg=silent?'':'إنت على آخر نسخة ('+APP_VERSION+').'; }
   }catch(e){ updMsg=silent?'':(navigator.onLine?'تعذر التحقق من التحديث دلوقتي.':'مفيش إنترنت. جرّب لما يرجع.'); }
   updBusy=false; render();
 }
@@ -2683,6 +2716,10 @@ async function hardReload(){
   try{ const ks=await caches.keys(); await Promise.all(ks.filter(k=>k.startsWith('masroofy-')).map(k=>caches.delete(k))); }catch(e){}   /* كاش مصروفي بس، مش أي كاش تاني على النطاق */
   swReloading=true; location.reload();
 }
+HOOKS.updBtn=()=>{
+  if(!(updReady||updSeen))return '';
+  return `<button class="back upd" data-act="applyUpd" aria-label="في تحديث — حدّث دلوقتي" title="في تحديث جديد"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg><i class="badge" style="background:var(--accent)">!</i></button>`;
+};
 HOOKS.updBanner=()=>{
   const need=minVer&&verCmp(minVer,APP_VERSION)>0;
   return (updReady||need?`<div class="card" style="display:flex;flex-direction:column;gap:8px;border-color:var(--accent)"><b>${need?'لازم تحدّث التطبيق':'في نسخة جديدة جاهزة'}</b>
@@ -2702,13 +2739,14 @@ function vUpdates(){
     <div class="kv"><span>آخر مزامنة</span><b>${ui.lastSync?new Date(ui.lastSync).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'—'}</b></div>
     <div class="kv"><span>تعديلات منتظرة الرفع</span><b>${pendingCount()}</b></div>
     <div class="kv"><span>العمل بدون نت (Service Worker)</span><b>${'serviceWorker' in navigator?(navigator.serviceWorker.controller?'شغال':'هيشتغل بعد أول فتح'):'غير مدعوم'}</b></div>
-    ${updInfo?`<div class="kv"><span>آخر نسخة منشورة</span><b dir="ltr">${esc(updInfo.version||'—')}</b></div>`:''}
+    ${updGh?`<div class="kv"><span>آخر نسخة على جيت هاب</span><b dir="ltr">${esc(updGh.version||'—')}</b></div>`:''}
+    ${updSite?`<div class="kv"><span>آخر نسخة على الموقع</span><b dir="ltr">${esc(updSite.version||'—')}</b></div>`:''}
     ${updLast?`<div class="muted small">آخر فحص: ${new Date(updLast).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</div>`:''}
     ${updMsg?`<div class="note" role="status">${esc(updMsg)}</div>`:''}
     <button class="btn" data-act="checkUpd" ${updBusy?'disabled':''}>تحقق من وجود تحديث</button>
     ${updReady?`<button class="btn" data-act="applyUpd">طبّق التحديث دلوقتي</button>`:''}</div>`)+
   (notes.length?card(`<b>الجديد في النسخة ${esc(updInfo.version||'')}</b><ul style="margin:8px 0 0;padding-inline-start:20px">${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`):'')+
-  `<div class="note">التطبيق بيفحص التحديث لوحده كل ما تفتحه. لما تنزل نسخة جديدة بتتحمّل في الخلفية وتتفعل أول ما تفتح التطبيق تاني. لو حسّيت إن حاجة عالقة على نسخة قديمة، "تحميل كامل جديد" بيمسح الكاش ويحمّل التطبيق من الأول. بياناتك مش بتتأثر لأنها على حسابك.</div>
+  `<div class="note">التطبيق بيسأل جيت هاب (مستودع المشروع) عن آخر نسخة كل ما تفتحه، ولو فيه أحدث بيحمّلها ويفعّلها أول ما تفتح التطبيق تاني. الأيقونة اللي فوق بتظهر أول ما تنزل نسخة جديدة. لو حسّيت إن حاجة عالقة على نسخة قديمة، "تحميل كامل جديد" بيمسح الكاش ويحمّل التطبيق من الأول. بياناتك مش بتتأثر لأنها على حسابك.</div>
   <button class="btn sec2" data-act="hardReload">تحميل كامل جديد</button>`;
 }
 Object.assign(VIEWS,{updates:vUpdates});
