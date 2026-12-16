@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- مكان ملف التحديث اللي التطبيق بينزّله قبل ما يفتح المثبّت -->
+<!-- مكان ملف التحديث: filesDir/updates (دائم، مش كاش) — وكمان الكاش للنسخ القديمة -->
 <paths>
-    <cache-path name="updates" path="updates/" />
+    <files-path name="updates_files" path="updates/" />
+    <cache-path name="updates_cache" path="updates/" />
 </paths>

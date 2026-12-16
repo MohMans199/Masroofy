@@ -190,41 +190,35 @@ import java.time.LocalDate
 // ============================ تحديث التطبيق ============================
 @Composable fun UpdateScreen(env: Env, onBack: () -> Unit) {
     var info by remember { mutableStateOf<Updater.Info?>(null) }; var msg by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-    var phase by remember { mutableStateOf("idle") }; var prog by remember { mutableIntStateOf(0) }
-    var err by remember { mutableStateOf("") }; var apk by remember { mutableStateOf<java.io.File?>(null) }
+    var permErr by remember { mutableStateOf("") }
+    /* حالة التنزيل بتيجي من ApkUpdate نفسه، فبتفضل صح لو المستخدم خرج من الشاشة أو قفل التطبيق ورجع */
+    val live by dev.masroofy.app.ApkUpdate.state.collectAsStateWithLifecycle()
+    var disk by remember { mutableStateOf(dev.masroofy.app.ApkUpdate.State()) }
     fun check() {
         busy = true
         env.scope.launch {
             Updater.check()
-                .onSuccess { info = it; msg = if (it == null) "أنت على آخر نسخة" else "" }
+                .onSuccess { info = it; msg = if (it == null) "أنت على آخر نسخة" else ""; if (it != null) disk = dev.masroofy.app.ApkUpdate.snapshot(env.act, it.versionCode) }
                 .onFailure { msg = "تعذر الفحص (محتاج نت): " + (it.message ?: "") }
             busy = false
         }
     }
-    /* فتح مثبّت أندرويد على الملف اللي نزّلناه */
-    fun openInstaller() {
-        val f = apk ?: return
+    fun openInstaller(f: java.io.File) {
         val r = runCatching { dev.masroofy.app.ApkUpdate.install(env.act, f) }
-        r.onFailure { phase = "error"; err = "نزّلنا الملف بس المثبّت مفتحش: " + (it.message ?: "") }
+        r.onFailure { permErr = "المثبّت مفتحش: " + (it.message ?: "") }
     }
-    /* تنزيل التحديث جوه التطبيق، وبعد ما يخلص بيفتح المثبّت */
-    fun startUpdate(u: Updater.Info) {
-        err = ""
+    fun start(u: Updater.Info) {
+        permErr = ""
         if (!dev.masroofy.app.ApkUpdate.canInstall(env.act)) {
             dev.masroofy.app.ApkUpdate.openInstallPermission(env.act)
-            err = "سماح مرة واحدة: فعّل «تثبيت تطبيقات مجهولة» لمصروفي في الشاشة اللي فتحت، وارجع دوس «نزّل وثبّت» تاني."
+            permErr = "سماح مرة واحدة: فعّل «تثبيت تطبيقات مجهولة» لمصروفي في الشاشة اللي فتحت، وارجع دوس تاني."
             return
         }
-        phase = "downloading"; prog = 0
-        env.scope.launch {
-            val r = runCatching {
-                dev.masroofy.app.ApkUpdate.download(env.act, u.apkUrl, u.versionCode) { p -> env.act.runOnUiThread { prog = p } }
-            }
-            r.onSuccess { f -> apk = f; phase = "ready"; openInstaller() }
-            r.onFailure { e -> phase = "error"; err = "التنزيل فشل: " + (e.message ?: "جرّب تاني") }
-        }
+        dev.masroofy.app.ApkUpdate.start(env.act, u.apkUrl, u.versionCode)
     }
     LaunchedEffect(Unit) { if (Updater.enabled) check() }
+    /* أول ما التنزيل يخلص وإحنا في الشاشة، بنفتح المثبّت على طول */
+    LaunchedEffect(live.phase) { if (live.phase == "ready") live.file?.let { openInstaller(it) } }
     Page("تحديث التطبيق", onBack) {
         item { Card { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Kv("النسخة الحالية", dev.masroofy.app.BuildConfig.VERSION_NAME); Kv("رقم النسخة", dev.masroofy.app.BuildConfig.VERSION_CODE.toString()) } } }
         if (!Updater.enabled) item { Note("فحص التحديث مش متفعّل في البناء ده: اكتب رابط موقعك في version.properties (siteUrl) وابنِ تاني. شوف AUTO-DEPLOY.md.") }
@@ -236,15 +230,24 @@ import java.time.LocalDate
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("في نسخة جديدة: " + u.versionName, style = MaterialTheme.typography.titleMedium)
                         if (u.notes.isNotBlank()) Text(u.notes)
-                        when (phase) {
-                            "downloading" -> {
-                                LinearProgressIndicator(progress = { prog / 100f }, modifier = Modifier.fillMaxWidth())
-                                Text("بنزّل التحديث… " + prog + "%")
+                        val downloading = live.phase == "downloading"
+                        val readyFile = if (live.phase == "ready") live.file else disk.file
+                        when {
+                            downloading -> {
+                                LinearProgressIndicator(progress = { live.pct / 100f }, modifier = Modifier.fillMaxWidth())
+                                Text("بنزّل التحديث… " + live.pct + "%" + mbLine(live.done, live.total))
+                                Text("لو قفلت الشاشة أو التطبيق، التنزيل بيكمّل من مكانه لما ترجع.", style = MaterialTheme.typography.bodySmall)
                             }
-                            "ready" -> Button(onClick = { openInstaller() }, modifier = Modifier.fillMaxWidth()) { Text("ثبّت النسخة الجديدة") }
-                            else -> Button(onClick = { startUpdate(u) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("نزّل وثبّت دلوقتي") }
+                            readyFile != null -> Button(onClick = { openInstaller(readyFile) }, modifier = Modifier.fillMaxWidth()) { Text("تثبيت النسخة الجديدة") }
+                            disk.done > 0L -> {
+                                LinearProgressIndicator(progress = { disk.pct / 100f }, modifier = Modifier.fillMaxWidth())
+                                Text("نزّلت " + disk.pct + "% قبل كده" + mbLine(disk.done, disk.total))
+                                Button(onClick = { start(u) }, modifier = Modifier.fillMaxWidth()) { Text("كمّل التنزيل") }
+                            }
+                            else -> Button(onClick = { start(u) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("نزّل وثبّت دلوقتي") }
                         }
-                        if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error)
+                        if (live.phase == "error" && live.err.isNotEmpty()) Text(live.err, color = MaterialTheme.colorScheme.error)
+                        if (permErr.isNotEmpty()) Text(permErr, color = MaterialTheme.colorScheme.error)
                         OutlinedButton(
                             onClick = { env.act.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl))) },
                             modifier = Modifier.fillMaxWidth()
@@ -255,6 +258,13 @@ import java.time.LocalDate
             }
         }
     }
+}
+
+/** « · 2 من 3 ميجا» لو الحجم معروف. */
+private fun mbLine(done: Long, total: Long): String {
+    if (total <= 0L) return ""
+    val d = (done / 1048576.0); val t = (total / 1048576.0)
+    return " · " + String.format(java.util.Locale.US, "%.1f", d) + " من " + String.format(java.util.Locale.US, "%.1f", t) + " ميجا"
 }
 
 // ============================ الراتب والتذكيرات ============================
