@@ -130,6 +130,11 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                                 onSync: () -> Unit = {}, onOpen: (String) -> Unit = {}, onAdd: (TxKind, String) -> Unit = { _, _ -> }) {
     val f = l.flow()
     var refreshing by remember { mutableStateOf(false) }
+    /* فحص تحديث التطبيق مرة عند فتح الرئيسية: لو فيه جديد بيظهر زرار تحديث فوق على طول */
+    var upd by remember { mutableStateOf<dev.masroofy.app.Updater.Info?>(null) }
+    LaunchedEffect(Unit) {
+        if (dev.masroofy.app.Updater.enabled) upd = runCatching { dev.masroofy.app.Updater.check().getOrNull() }.getOrNull()
+    }
     var actAcc by remember { mutableStateOf<Account?>(null) }
     LaunchedEffect(refreshing) { if (refreshing) { onSync(); kotlinx.coroutines.delay(3000); refreshing = false } }
     val money = l.accounts.filter { !it.archived && it.unit == "EGP" }
@@ -147,6 +152,17 @@ enum class TxKind(val label: String) { INCOME("دخل"), EXPENSE("مصروف"), 
                             MiniStat("دخل الشهر", fmt(f.income), Ink.income)
                             MiniStat("مصروف الشهر", fmt(f.expense), Ink.expense)
                             MiniStat("الادخار", "${f.savingPct}%", Ink.transfer)
+                        }
+                    }
+                }
+            }
+            upd?.let { u ->
+                item {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("في نسخة جديدة: " + u.versionName, style = MaterialTheme.typography.titleSmall)
+                            Text("التحديث بيتم من جوه التطبيق — اضغط وخلاص.", style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = { onOpen("update") }, modifier = Modifier.fillMaxWidth()) { Text("تحديث التطبيق") }
                         }
                     }
                 }
